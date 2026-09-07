@@ -263,14 +263,20 @@ function DayNightCycle() {
   const environment = useStore((state) => state.environment);
   const objects = useStore((state) => state.objects);
   const { scene } = useThree();
-  const sunLightRef = useRef<any>(null);
-  const moonLightRef = useRef<any>(null);
-  const ambientLightRef = useRef<any>(null);
-  const starsGroupRef = useRef<any>(null);
+  const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const moonLightRef = useRef<THREE.DirectionalLight>(null);
+  const ambientLightRef = useRef<THREE.AmbientLight>(null);
+  const starsGroupRef = useRef<THREE.Group>(null);
+  const sunMeshRef = useRef<THREE.Mesh>(null);
+  const sunCoronaRef = useRef<THREE.Mesh>(null);
+  const moonMeshRef = useRef<THREE.Mesh>(null);
+  const sunTargetRef = useRef<THREE.Object3D>(null);
+  const moonTargetRef = useRef<THREE.Object3D>(null);
 
-  // Read celestial properties from the store
-  const sunObjStore = objects.find((o) => o.id === 'obj_sun');
-  const moonObjStore = objects.find((o) => o.id === 'obj_moon');
+  // Read celestial properties from the store (support active sun-light/moon-light IDs, SUN/MOON types, and legacy obj_sun/obj_moon)
+  const sunObjStore = objects.find((o) => o.id === 'sun-light' || o.id === 'obj_sun' || o.type === 'SUN');
+  const moonObjStore = objects.find((o) => o.id === 'moon-light' || o.id === 'obj_moon' || o.type === 'MOON');
+
   const sunCelestial = sunObjStore?.celestialProps ?? {
     colorTemperature: 5600, diskScale: 1.0, volumetricIntensity: 1.0, atmosphericContribution: 1.0,
   };
@@ -278,8 +284,67 @@ function DayNightCycle() {
     colorTemperature: 4000, diskScale: 0.8, volumetricIntensity: 0.5, atmosphericContribution: 0.2,
   };
 
-  const sunColor = useMemo(() => kelvinToColor(sunCelestial.colorTemperature), [sunCelestial.colorTemperature]);
-  const moonColor = useMemo(() => kelvinToColor(moonCelestial.colorTemperature), [moonCelestial.colorTemperature]);
+  // Optional custom textures for celestial bodies
+  const [sunTexture, setSunTexture] = useState<THREE.Texture | null>(null);
+  const [moonTexture, setMoonTexture] = useState<THREE.Texture | null>(null);
+
+  useEffect(() => {
+    if (!sunObjStore?.textureUrl) {
+      setSunTexture(null);
+      return;
+    }
+    const loader = new THREE.TextureLoader();
+    let cancelled = false;
+    loader.load(
+      sunObjStore.textureUrl,
+      (tex) => { if (!cancelled) setSunTexture(tex); },
+      undefined,
+      () => { if (!cancelled) setSunTexture(null); }
+    );
+    return () => { cancelled = true; };
+  }, [sunObjStore?.textureUrl]);
+
+  useEffect(() => {
+    if (!moonObjStore?.textureUrl) {
+      setMoonTexture(null);
+      return;
+    }
+    const loader = new THREE.TextureLoader();
+    let cancelled = false;
+    loader.load(
+      moonObjStore.textureUrl,
+      (tex) => { if (!cancelled) setMoonTexture(tex); },
+      undefined,
+      () => { if (!cancelled) setMoonTexture(null); }
+    );
+    return () => { cancelled = true; };
+  }, [moonObjStore?.textureUrl]);
+
+  const sunColor = useMemo(() => {
+    if (sunObjStore?.lightProps?.color) {
+      return new THREE.Color(sunObjStore.lightProps.color);
+    }
+    return kelvinToColor(sunCelestial.colorTemperature);
+  }, [sunObjStore?.lightProps?.color, sunCelestial.colorTemperature]);
+
+  const moonColor = useMemo(() => {
+    if (moonObjStore?.lightProps?.color) {
+      return new THREE.Color(moonObjStore.lightProps.color);
+    }
+    return kelvinToColor(moonCelestial.colorTemperature);
+  }, [moonObjStore?.lightProps?.color, moonCelestial.colorTemperature]);
+
+  const sunScaleMultiplier = useMemo(() => {
+    const disk = sunCelestial.diskScale ?? 1.0;
+    const core = sunObjStore?.coreDiskRadius ? sunObjStore.coreDiskRadius / 280 : 1.0;
+    return Math.max(0.2, disk * core);
+  }, [sunCelestial.diskScale, sunObjStore?.coreDiskRadius]);
+
+  const moonScaleMultiplier = useMemo(() => {
+    const disk = moonCelestial.diskScale ?? 0.8;
+    const core = moonObjStore?.coreDiskRadius ? moonObjStore.coreDiskRadius / 280 : 1.0;
+    return Math.max(0.2, disk * core);
+  }, [moonCelestial.diskScale, moonObjStore?.coreDiskRadius]);
 
   const isPaused = useStore((state) => state.isPaused);
   const startClockTime = useRef(0);
@@ -333,62 +398,92 @@ function DayNightCycle() {
     }
 
     const timeAngle = (currentHour / 24) * Math.PI * 2 - Math.PI / 2;
-    const radius = 400;
+    const radius = 380;
 
     const x = Math.cos(timeAngle) * radius;
     const y = Math.sin(timeAngle) * radius;
-    const z = 200;
+    const z = 180;
 
     const sunHeight = y / radius;
-    const isDay = sunHeight > 0;
+    const isDay = sunHeight > -0.05;
 
-    // Update physical mesh representations directly
-    const sunMesh = scene.getObjectByName('Physical Sun');
-    const moonMesh = scene.getObjectByName('Physical Moon');
-
-    if (sunMesh) {
-      sunMesh.position.set(x, y, z);
-      const s = 10 * sunCelestial.diskScale;
-      sunMesh.scale.set(s, s, s);
+    // Update physical mesh representations directly in the 3D scene
+    if (sunMeshRef.current) {
+      sunMeshRef.current.position.set(x, y, z);
+      const s = 14 * sunScaleMultiplier;
+      sunMeshRef.current.scale.set(s, s, s);
+      sunMeshRef.current.visible = y > -50;
     }
-    if (moonMesh) {
-      moonMesh.position.set(-x, -y, -z);
-      const s = 10 * moonCelestial.diskScale;
-      moonMesh.scale.set(s, s, s);
+    if (sunCoronaRef.current) {
+      sunCoronaRef.current.position.set(x, y, z);
+      const s = 24 * sunScaleMultiplier;
+      sunCoronaRef.current.scale.set(s, s, s);
+      sunCoronaRef.current.visible = y > -40;
+    }
+    if (moonMeshRef.current) {
+      moonMeshRef.current.position.set(-x, -y, -z);
+      const s = 11 * moonScaleMultiplier;
+      moonMeshRef.current.scale.set(s, s, s);
+      moonMeshRef.current.visible = -y > -50;
     }
 
-    // Calculate light intensities
-    const baseAmbientDay = 0.05 + sunHeight * 0.45;
+    // Calculate light intensities respecting user environment settings & object overrides
+    const userDirIntensity = sunObjStore?.lightProps?.intensity ?? environment.directionalIntensity ?? 1.5;
+    const userAmbientIntensity = environment.ambientIntensity ?? 0.6;
+
+    const baseAmbientDay = userAmbientIntensity * (0.6 + Math.max(0, sunHeight) * 0.4);
     const newAmbientInt = isDay
-      ? baseAmbientDay * sunCelestial.atmosphericContribution
-      : 0.01 + moonCelestial.atmosphericContribution * 0.05;
-    const newSunInt = isDay ? sunHeight * 1.5 * sunCelestial.volumetricIntensity : 0;
-    const newMoonInt = !isDay ? Math.abs(sunHeight) * 0.4 * moonCelestial.volumetricIntensity : 0;
+      ? baseAmbientDay * (sunCelestial.atmosphericContribution ?? 1.0)
+      : Math.max(0.02, userAmbientIntensity * 0.35) + (moonCelestial.atmosphericContribution ?? 0.2) * 0.1;
 
     const isNimbus = environment.cloudsEnabled && environment.cloudsType === 'nimbus';
     const isSnowOrBlizzard = environment.cloudsEnabled && (environment.cloudsType === 'blizzard');
-    const finalAmbient = isNimbus ? newAmbientInt * 0.6 : (isSnowOrBlizzard ? newAmbientInt * 0.85 : newAmbientInt);
+    const finalAmbient = isNimbus ? newAmbientInt * 0.7 : (isSnowOrBlizzard ? newAmbientInt * 0.85 : newAmbientInt);
 
     // Direct Three.js light updates via refs (zero React re-renders!)
     if (ambientLightRef.current) {
       ambientLightRef.current.intensity = finalAmbient;
     }
+
+    // Sun directional light: smoothly transitions as it approaches the horizon
+    const sunTransition = Math.max(0, Math.min(1, (sunHeight + 0.05) / 0.25));
+    const sunVolumetric = sunCelestial.volumetricIntensity ?? 1.0;
+    const finalSunIntensity = isDay ? userDirIntensity * sunTransition * sunVolumetric : 0;
+
     if (sunLightRef.current) {
       sunLightRef.current.position.set(x, y, z);
-      sunLightRef.current.intensity = newSunInt;
+      sunLightRef.current.intensity = finalSunIntensity;
       sunLightRef.current.color.copy(sunColor);
+      sunLightRef.current.castShadow = isDay && finalSunIntensity > 0.05;
+      if (sunTargetRef.current) {
+        sunLightRef.current.target = sunTargetRef.current;
+        sunTargetRef.current.updateMatrixWorld();
+      }
     }
+
+    // Moon directional light
+    const moonUserIntensity = moonObjStore?.lightProps?.intensity ?? 0.45;
+    const moonHeight = -sunHeight;
+    const moonTransition = Math.max(0, Math.min(1, (moonHeight + 0.05) / 0.25));
+    const moonVolumetric = moonCelestial.volumetricIntensity ?? 0.5;
+    const finalMoonIntensity = !isDay ? moonUserIntensity * moonTransition * moonVolumetric : 0;
+
     if (moonLightRef.current) {
       moonLightRef.current.position.set(-x, -y, -z);
-      moonLightRef.current.intensity = newMoonInt;
+      moonLightRef.current.intensity = finalMoonIntensity;
       moonLightRef.current.color.copy(moonColor);
+      moonLightRef.current.castShadow = !isDay && finalMoonIntensity > 0.05;
+      if (moonTargetRef.current) {
+        moonLightRef.current.target = moonTargetRef.current;
+        moonTargetRef.current.updateMatrixWorld();
+      }
     }
 
     if (starsGroupRef.current) {
-      starsGroupRef.current.visible = (currentHour < 5 || currentHour > 19);
+      starsGroupRef.current.visible = (currentHour < 5.5 || currentHour > 18.5);
     }
 
-    const envIntensity = isDay ? Math.max(0.3, sunHeight) : 0.05;
+    const envIntensity = isDay ? Math.max(0.4, sunHeight * 1.2) : 0.15;
     scene.environmentIntensity = envIntensity;
   });
 
@@ -457,25 +552,96 @@ function DayNightCycle() {
         <Stars radius={300} depth={50} count={3000} factor={4} saturation={0} fade speed={1} />
       </group>
 
-      <ambientLight ref={ambientLightRef} intensity={0.2} />
+      {/* Light targets positioned at scene center */}
+      <object3D ref={sunTargetRef} position={[0, 0, 0]} />
+      <object3D ref={moonTargetRef} position={[0, 0, 0]} />
 
+      <ambientLight ref={ambientLightRef} intensity={0.6} />
+
+      <hemisphereLight args={['#e0f2fe', '#334155', 0.5]} />
+
+      {/* Sun Directional Light with full-frustum shadow support */}
       <directionalLight
         ref={sunLightRef}
-        position={[200, 400, 200]}
+        position={[200, 400, 180]}
         intensity={1.5}
         color={sunColor}
         castShadow
         shadow-mapSize={[2048, 2048]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+        shadow-camera-near={10}
+        shadow-camera-far={800}
+        shadow-camera-left={-150}
+        shadow-camera-right={150}
+        shadow-camera-top={150}
+        shadow-camera-bottom={-150}
       />
 
+      {/* Moon Directional Light with full-frustum shadow support */}
       <directionalLight
         ref={moonLightRef}
-        position={[-200, -400, -200]}
-        intensity={0.3}
+        position={[-200, -400, -180]}
+        intensity={0.45}
         color={moonColor}
         castShadow
         shadow-mapSize={[1024, 1024]}
+        shadow-bias={-0.0005}
+        shadow-normalBias={0.02}
+        shadow-camera-near={10}
+        shadow-camera-far={800}
+        shadow-camera-left={-150}
+        shadow-camera-right={150}
+        shadow-camera-top={150}
+        shadow-camera-bottom={-150}
       />
+
+      {/* Physical Sun Visual Celestial Sphere & Soft Corona */}
+      <group>
+        <mesh
+          ref={sunMeshRef}
+          name="Physical Sun"
+          position={[200, 400, 180]}
+          raycast={() => null}
+        >
+          <sphereGeometry args={[1, 32, 32]} />
+          <meshBasicMaterial
+            color={sunColor}
+            map={sunTexture || undefined}
+            toneMapped={false}
+          />
+        </mesh>
+        <mesh
+          ref={sunCoronaRef}
+          name="Sun Corona"
+          position={[200, 400, 180]}
+          raycast={() => null}
+        >
+          <sphereGeometry args={[1, 16, 16]} />
+          <meshBasicMaterial
+            color={sunColor}
+            transparent
+            opacity={0.18}
+            depthWrite={false}
+            toneMapped={false}
+          />
+        </mesh>
+      </group>
+
+      {/* Physical Moon Visual Celestial Sphere */}
+      <mesh
+        ref={moonMeshRef}
+        name="Physical Moon"
+        position={[-200, -400, -180]}
+        raycast={() => null}
+      >
+        <sphereGeometry args={[1, 32, 32]} />
+        <meshBasicMaterial
+          color={moonColor}
+          map={moonTexture || undefined}
+          toneMapped={false}
+        />
+      </mesh>
 
       <PhysicalClouds currentHour={environment.timeOfDay} />
       <RainParticles />
@@ -487,7 +653,7 @@ function DayNightCycle() {
 // GodRays wrapper — creates a memory-only mesh to avoid scene graph & focus issues
 function SunGodRays() {
   const environment = useStore((s) => s.environment);
-  const sunObj = useStore((s) => s.objects.find((o) => o.id === 'obj_sun'));
+  const sunObj = useStore((s) => s.objects.find((o) => o.id === 'sun-light' || o.id === 'obj_sun' || o.type === 'SUN'));
   const sunCelestial = (sunObj?.celestialProps ?? { volumetricIntensity: 1.0 }) as any;
 
   // Create a mesh purely in memory. It is NOT rendered in the scene graph,
@@ -1174,10 +1340,20 @@ function CustomMaterial({
     }
   });
 
+  const hasVertexWeights = Boolean(
+    obj?.vertexWeights &&
+    Object.keys(obj.vertexWeights).length > 0 &&
+    Object.values(obj.vertexWeights).some((w) => Array.isArray(w) && w.length > 0)
+  );
+  const isWeightPainting = activeTool === 'weightPaint';
+  const shouldEnableVertexColors = hasVertexWeights || isWeightPainting;
+
   const customProgramCacheKey = React.useCallback(() => {
     if (isWater) return 'water_material_custom_shader';
-    return 'weight_animated_standard_material';
-  }, [isWater]);
+    return shouldEnableVertexColors
+      ? 'weight_animated_standard_material_with_colors'
+      : 'weight_animated_standard_material_base';
+  }, [isWater, shouldEnableVertexColors]);
 
   const handleBeforeCompile = React.useCallback(
     (shader: any) => {
@@ -1327,8 +1503,6 @@ function CustomMaterial({
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <color_fragment>',
           `
-          #include <color_fragment>
-
           #if defined( USE_COLOR_ALPHA ) || defined( USE_COLOR )
           if (uIsWeightPainting > 0.5) {
             vec3 weightVisual = vec3(0.0);
@@ -1340,6 +1514,7 @@ function CustomMaterial({
             float totalWeight = clamp(vVertexWeights.r + vVertexWeights.g + vVertexWeights.b + vVertexWeights.a, 0.0, 1.0);
             diffuseColor.rgb = mix(diffuseColor.rgb * 0.35, weightVisual, totalWeight);
           } else {
+            // Retain illuminated base diffuseColor without multiplying by weight data
             if (vElectricGlow > 0.01) {
               diffuseColor.rgb += vec3(1.0, 0.35, 0.1) * vElectricGlow * 1.5;
             }
@@ -1361,10 +1536,10 @@ function CustomMaterial({
     return (
       <meshStandardMaterial
         key="water"
-        color={material.color}
+        color={material.color || '#38bdf8'}
         roughness={0.05}
         metalness={0.1}
-        envMapIntensity={material.envMapIntensity}
+        envMapIntensity={material.envMapIntensity ?? 1.0}
         map={texture}
         normalMap={normalTexture}
         wireframe={wireframeMode}
@@ -1378,14 +1553,14 @@ function CustomMaterial({
 
   return (
     <meshStandardMaterial
-      color={material.color}
-      roughness={material.roughness}
-      metalness={material.metalness}
-      envMapIntensity={material.envMapIntensity}
+      color={material.color || '#4f46e5'}
+      roughness={material.roughness ?? 0.3}
+      metalness={material.metalness ?? 0.2}
+      envMapIntensity={material.envMapIntensity ?? 1.0}
       map={texture}
       normalMap={normalTexture}
       wireframe={wireframeMode}
-      vertexColors={true}
+      vertexColors={shouldEnableVertexColors}
       transparent={material.opacity !== undefined && material.opacity < 1.0}
       opacity={material.opacity !== undefined ? material.opacity : 1.0}
       customProgramCacheKey={customProgramCacheKey}
@@ -1498,7 +1673,7 @@ function PrimitiveMeshNode({
       visible={!isCSGChild && obj.visible !== false}
     >
       {renderGeometry(obj.geometry, isObjWater)}
-      {obj.material && <CustomMaterial material={obj.material} obj={obj} meshRef={meshRef} />}
+      <CustomMaterial material={obj.material || { color: '#4f46e5', roughness: 0.3, metalness: 0.2, envMapIntensity: 1.0 }} obj={obj} meshRef={meshRef} />
       {isSelected && !isPlaying && showOverlays && activeTool !== 'weightPaint' && (
         <Outlines thickness={0.035} color="#38bdf8" />
       )}
@@ -3195,7 +3370,8 @@ function CameraController({ orbitRef }: { orbitRef: React.RefObject<any> }) {
   } | null>(null);
 
   useEffect(() => {
-    gl.toneMappingExposure = environment.exposure;
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
+    gl.toneMappingExposure = environment.exposure ?? 1.0;
   }, [environment.exposure, gl]);
 
   useEffect(() => {
@@ -3575,10 +3751,10 @@ export default function Viewport() {
     });
   }, [objects]);
 
-  const sunObj = objects.find((o) => o.id === 'obj_sun');
+  const sunObj = objects.find((o) => o.id === 'sun-light' || o.id === 'obj_sun' || o.type === 'SUN');
   const sunPosition = sunObj ? sunObj.position : [10, 20, 10];
 
-  const moonObj = objects.find((o) => o.id === 'obj_moon');
+  const moonObj = objects.find((o) => o.id === 'moon-light' || o.id === 'obj_moon' || o.type === 'MOON');
   const moonPosition = moonObj ? moonObj.position : [-20, -40, -20];
 
   const pauseOverlayRef = useRef<HTMLDivElement>(null);
@@ -3758,6 +3934,10 @@ export default function Viewport() {
       <Canvas
         shadows={{ type: THREE.PCFShadowMap }}
         camera={{ position: [5, 5, 5], fov: 50 }}
+        gl={{
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: 1.0,
+        }}
         events={(state) => ({
           ...events(state),
           // Refined Gizmo occlusion filter: Drops raycast intersections ONLY if they are
@@ -3775,6 +3955,9 @@ export default function Viewport() {
           },
         })}
         onCreated={({ gl }) => {
+          gl.toneMapping = THREE.ACESFilmicToneMapping;
+          gl.toneMappingExposure = useStore.getState().environment.exposure ?? 1.0;
+
           // Patch WebGLRenderer's getContextAttributes
           const originalRendererGetContextAttributes = gl.getContextAttributes.bind(gl);
           gl.getContextAttributes = () => {

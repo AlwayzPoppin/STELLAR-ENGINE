@@ -54,7 +54,7 @@ export const SUN_LENS_FLARES = [
 
 export const PUBLIC_LENS_FLARES = [...SUN_LENS_FLARES];
 
-const Section = ({ title, icon: Icon, colorClass = 'text-text-secondary', defaultExpanded = true, children }: any) => {
+const Section = ({ title, icon: Icon, colorClass = 'text-zinc-400', defaultExpanded = true, children }: any) => {
   const [expanded, setExpanded] = useState(defaultExpanded);
 
   React.useEffect(() => {
@@ -69,21 +69,23 @@ const Section = ({ title, icon: Icon, colorClass = 'text-text-secondary', defaul
   }, []);
 
   return (
-    <div className="bg-bg-panel/30 border border-border rounded-lg overflow-hidden shrink-0 backdrop-blur-sm">
+    <div className="bg-zinc-900/40 border border-zinc-800/80 hover:border-zinc-700/80 rounded-xl overflow-hidden shrink-0 backdrop-blur-sm transition-all shadow-xs">
       <div
-        className="flex items-center justify-between px-3 py-2 border-b border-border bg-bg-surface/30 font-medium text-xs cursor-pointer hover:bg-bg-panel/50 select-none transition-colors"
+        className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-900/60 font-medium text-xs cursor-pointer hover:bg-zinc-800/50 select-none transition-colors group"
         onClick={() => setExpanded(!expanded)}
       >
-        <div className="flex items-center gap-2 text-text-primary font-mono tracking-tight">
-          <Icon size={14} className={colorClass} style={{ filter: 'drop-shadow(0 0 2px currentColor)' }} /> {title}
+        <div className="flex items-center gap-2 text-zinc-200 group-hover:text-white font-mono tracking-tight text-[11px] font-semibold uppercase">
+          <Icon size={14} className={colorClass} style={{ filter: 'drop-shadow(0 0 3px currentColor)' }} /> <span>{title}</span>
         </div>
-        {expanded ? (
-          <ChevronDown size={14} className="text-text-secondary" />
-        ) : (
-          <ChevronRight size={14} className="text-text-secondary" />
-        )}
+        <div className="w-5 h-5 flex items-center justify-center rounded text-zinc-500 group-hover:text-zinc-300 transition-colors">
+          {expanded ? (
+            <ChevronDown size={14} strokeWidth={2.5} />
+          ) : (
+            <ChevronRight size={14} strokeWidth={2.5} />
+          )}
+        </div>
       </div>
-      {expanded && <div className="p-3 space-y-3">{children}</div>}
+      {expanded && <div className="p-3.5 space-y-3 bg-zinc-950/20">{children}</div>}
     </div>
   );
 };
@@ -150,16 +152,17 @@ export default function InspectorPanel() {
       <div
         role="region"
         aria-label="Foliage Painter Panel"
-        className="w-80 bg-bg-surface/80 border-l border-border flex flex-col pointer-events-auto backdrop-blur-md overflow-y-auto select-none"
+        className="w-80 bg-[#0d0f12] border-l border-zinc-800/80 flex flex-col pointer-events-auto backdrop-blur-md overflow-y-auto select-none"
       >
-        <div className="px-3 py-2.5 bg-transparent text-xs font-semibold text-text-primary border-b border-border flex justify-between items-center tracking-wide shrink-0">
+        <div className="px-3.5 py-2.5 bg-zinc-950/90 border-b border-zinc-800/80 flex justify-between items-center tracking-wide shrink-0">
           <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
             <Brush size={14} className="text-emerald-400" />
-            <span>Foliage Painter Settings</span>
+            <span className="text-[11px] font-bold font-mono uppercase tracking-wider text-zinc-200">FOLIAGE PAINTER</span>
           </div>
           <button
             onClick={() => setActiveTool('select')}
-            className="text-[10px] text-text-secondary hover:text-text-primary bg-bg-deep border border-border px-1.5 py-0.5 rounded cursor-pointer"
+            className="text-[10px] font-mono text-zinc-400 hover:text-white bg-zinc-900 border border-zinc-800 hover:border-zinc-700 px-2 py-0.5 rounded-md cursor-pointer transition-colors shadow-xs"
           >
             Exit
           </button>
@@ -287,16 +290,32 @@ export default function InspectorPanel() {
       <div
         role="region"
         aria-label="Multiple Objects Inspector"
-        className="w-80 bg-bg-base border-l border-bg-panel flex flex-col pointer-events-auto"
+        className="w-80 bg-[#0d0f12] border-l border-zinc-800/80 flex flex-col pointer-events-auto select-none"
       >
-        <div className="h-10 border-b border-bg-panel flex items-center px-4 shrink-0 bg-bg-panel/50">
-          <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary w-full text-center">
-            Multiple Selected ({selectedIds.length})
-          </span>
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+            <span className="text-[11px] font-bold font-mono uppercase tracking-wider text-zinc-200">INSPECTOR</span>
+            <span className="text-[10px] font-mono text-blue-400 bg-blue-950/50 border border-blue-800/60 px-1.5 py-0.5 rounded-full">
+              {selectedIds.length} Selected
+            </span>
+          </div>
+          <button
+            onClick={toggleInspector}
+            className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            title="Collapse Panel"
+          >
+            <ChevronRight size={14} />
+          </button>
         </div>
-        <div className="p-6 text-center text-text-secondary text-sm flex-1 flex flex-col items-center justify-center">
-          <Layers className="mb-3 opacity-20" size={32} />
-          Multiple objects are currently selected.
+        <div className="p-8 text-center text-zinc-400 text-xs flex-1 flex flex-col items-center justify-center">
+          <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 shadow-inner">
+            <Layers className="text-blue-400" size={22} />
+          </div>
+          <div className="text-zinc-200 font-semibold mb-1">Multiple Objects Selected</div>
+          <div className="text-zinc-500 max-w-[210px] leading-relaxed text-[11px]">
+            {selectedIds.length} scene objects active. Select an individual object to inspect and edit its properties.
+          </div>
         </div>
       </div>
     );
@@ -343,15 +362,16 @@ export default function InspectorPanel() {
     const updateGS = useStore.getState().updateGameplaySettings;
 
     return (
-      <div role="region" aria-label="Gameplay Settings Inspector" className="flex flex-col h-full select-none bg-bg-surface/80 backdrop-blur-md">
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-neutral-900/50">
+      <div role="region" aria-label="Gameplay Settings Inspector" className="flex flex-col h-full select-none bg-[#0d0f12] border-l border-zinc-800/80">
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
           <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.9)]" />
             <Gamepad2 size={14} className="text-emerald-400" />
-            <span className="text-[11px] font-bold tracking-wider uppercase text-neutral-300">Gameplay Settings</span>
+            <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono">GAMEPLAY SETTINGS</span>
           </div>
           <button
             onClick={toggleInspector}
-            className="p-1 hover:bg-neutral-800 rounded-md text-neutral-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
             title="Collapse Panel"
           >
             <ChevronRight size={14} />
@@ -516,27 +536,38 @@ export default function InspectorPanel() {
       <div
         role="region"
         aria-label="World Settings Inspector"
-        className="flex flex-col h-full overflow-y-auto select-none bg-bg-surface/80 backdrop-blur-md"
+        className="flex flex-col h-full overflow-y-auto select-none bg-[#0d0f12] border-l border-zinc-800/80"
       >
-        <div className="px-3 py-2.5 bg-transparent text-xs font-semibold text-text-primary border-b border-border flex justify-between items-center tracking-wide">
-          World Settings
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.9)]" />
+            <Sun size={14} className="text-amber-400" />
+            <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono">WORLD SETTINGS</span>
+          </div>
+          <button
+            onClick={toggleInspector}
+            className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            title="Collapse Panel"
+          >
+            <ChevronRight size={14} />
+          </button>
         </div>
 
         <div className="p-3 space-y-4">
           {/* Expand/Collapse All controls */}
-          <div className="flex justify-end gap-2 px-1 text-[10px] pb-1 border-b border-border/20">
+          <div className="flex justify-end gap-2 px-1 text-[10px] pb-1 border-b border-zinc-800/80">
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('stellar-inspector-expand-all', { detail: true }))}
-              className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer font-medium border-none bg-transparent"
+              className="text-zinc-400 hover:text-blue-400 transition-colors cursor-pointer font-medium border-none bg-transparent"
             >
               Expand All
             </button>
-            <span className="text-text-secondary/40 select-none">|</span>
+            <span className="text-zinc-700 select-none">|</span>
             <button
               type="button"
               onClick={() => window.dispatchEvent(new CustomEvent('stellar-inspector-expand-all', { detail: false }))}
-              className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer font-medium border-none bg-transparent"
+              className="text-zinc-400 hover:text-blue-400 transition-colors cursor-pointer font-medium border-none bg-transparent"
             >
               Collapse All
             </button>
@@ -1257,21 +1288,29 @@ export default function InspectorPanel() {
       <div
         role="region"
         aria-label="Object Properties Inspector"
-        className="flex flex-col h-full select-none bg-bg-surface/80 backdrop-blur-md"
+        className="flex flex-col h-full select-none bg-[#0d0f12] border-l border-zinc-800/80"
       >
-        <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-neutral-900/50">
-          <span className="text-[10px] font-bold tracking-widest uppercase text-neutral-500">Inspector</span>
+        <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+            <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono">INSPECTOR</span>
+          </div>
           <button
             onClick={toggleInspector}
-            className="p-1 hover:bg-neutral-800 rounded-md text-neutral-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
             title="Collapse Panel"
           >
             <ChevronRight size={14} />
           </button>
         </div>
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-text-secondary/50">
-          <SlidersHorizontal size={32} className="mb-3 opacity-20" />
-          Select an object in the viewport or outliner to inspect properties.
+        <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-xs text-zinc-500">
+          <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 shadow-inner">
+            <SlidersHorizontal size={22} className="text-zinc-600" />
+          </div>
+          <div className="text-zinc-300 font-semibold mb-1">No Object Selected</div>
+          <div className="text-zinc-500 max-w-[210px] leading-relaxed text-[11px]">
+            Select an object in the 3D viewport or Explorer outliner to view and edit its properties.
+          </div>
         </div>
       </div>
     );
@@ -1327,13 +1366,19 @@ export default function InspectorPanel() {
     <div
       role="region"
       aria-label="Object Properties Inspector"
-      className="flex flex-col h-full overflow-y-auto select-none bg-bg-surface/80 backdrop-blur-md"
+      className="flex flex-col h-full overflow-y-auto select-none bg-[#0d0f12] border-l border-zinc-800/80"
     >
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-neutral-900/50">
-        <span className="text-[10px] font-bold tracking-widest uppercase text-neutral-500">Inspector</span>
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)] shrink-0" />
+          <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono shrink-0">INSPECTOR</span>
+          <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800/80 px-1.5 py-0.5 rounded truncate max-w-[130px]">
+            {selectedObj.name}
+          </span>
+        </div>
         <button
           onClick={toggleInspector}
-          className="p-1 hover:bg-neutral-800 rounded-md text-neutral-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+          className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center shrink-0 ml-1"
           title="Collapse Panel"
         >
           <ChevronRight size={14} />
@@ -1342,19 +1387,19 @@ export default function InspectorPanel() {
 
       <div className="p-3 space-y-4">
         {/* Expand/Collapse All controls */}
-        <div className="flex justify-end gap-2 px-1 text-[10px] pb-1 border-b border-border/20">
+        <div className="flex justify-end gap-2 px-1 text-[10px] pb-1 border-b border-zinc-800/80">
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('stellar-inspector-expand-all', { detail: true }))}
-            className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer font-medium border-none bg-transparent"
+            className="text-zinc-400 hover:text-blue-400 transition-colors cursor-pointer font-medium border-none bg-transparent"
           >
             Expand All
           </button>
-          <span className="text-text-secondary/40 select-none">|</span>
+          <span className="text-zinc-700 select-none">|</span>
           <button
             type="button"
             onClick={() => window.dispatchEvent(new CustomEvent('stellar-inspector-expand-all', { detail: false }))}
-            className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer font-medium border-none bg-transparent"
+            className="text-zinc-400 hover:text-blue-400 transition-colors cursor-pointer font-medium border-none bg-transparent"
           >
             Collapse All
           </button>
@@ -1363,19 +1408,19 @@ export default function InspectorPanel() {
         {/* Data Group */}
         <Section title="Data" icon={Hash} colorClass="text-zinc-400">
           <div className="grid grid-cols-[60px_1fr] items-center gap-2">
-            <span className="text-[11px] text-text-secondary">Name</span>
+            <span className="text-[11px] text-zinc-400 font-medium">Name</span>
             <input
               type="text"
-              className="w-full bg-bg-deep border border-border text-text-primary px-2 py-1.5 rounded-[4px] text-[11px] font-mono focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none transition-all"
+              className="w-full bg-zinc-900 hover:bg-zinc-900/90 border border-zinc-800 text-zinc-100 px-2.5 py-1.5 rounded-lg text-[11px] font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 focus:outline-none transition-all shadow-inner"
               value={selectedObj.name}
               onChange={(e) => updateObject(selectedObj.id, { name: e.target.value })}
             />
           </div>
           {selectedObj.csgMode && (
             <div className="grid grid-cols-[60px_1fr] items-center gap-2 mt-2">
-              <span className="text-[11px] text-text-secondary">CSG Mode</span>
+              <span className="text-[11px] text-zinc-400 font-medium">CSG Mode</span>
               <select
-                className="w-full bg-bg-deep border border-border text-text-primary px-2 py-1 rounded-[4px] text-[11px] focus:border-accent focus:outline-none transition-all"
+                className="w-full bg-zinc-900 border border-zinc-800 text-zinc-200 px-2 py-1.5 rounded-lg text-[11px] focus:border-blue-500 focus:outline-none transition-all"
                 value={selectedObj.csgMode}
                 onChange={(e) => updateObject(selectedObj.id, { csgMode: e.target.value as any })}
               >

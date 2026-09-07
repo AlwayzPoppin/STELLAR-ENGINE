@@ -6,6 +6,8 @@ import {
   Box,
   Circle,
   Square,
+  Cylinder,
+  Triangle,
   Globe,
   Lightbulb,
   Folder,
@@ -13,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Search,
+  X,
   Sun,
   Eye,
   EyeOff,
@@ -29,62 +32,38 @@ import {
 
 const getIcon = (geom?: string, type?: string) => {
   if (type === 'script')
-    return <Code2 className="w-[14px] h-[14px] text-yellow-400" style={{ filter: 'drop-shadow(0 0 2px #facc15)' }} />;
+    return <Code2 className="w-[14px] h-[14px] text-yellow-400" style={{ filter: 'drop-shadow(0 0 4px rgba(250,204,21,0.5))' }} />;
   if (type === 'light')
     return (
-      <Lightbulb className="w-[14px] h-[14px] text-yellow-500" style={{ filter: 'drop-shadow(0 0 2px #eab308)' }} />
+      <Lightbulb className="w-[14px] h-[14px] text-yellow-500" style={{ filter: 'drop-shadow(0 0 4px rgba(234,179,8,0.5))' }} />
     );
   if (type === 'group')
     return (
       <Folder
         className="w-[14px] h-[14px] text-amber-400 fill-amber-400/30"
-        style={{ filter: 'drop-shadow(0 0 2px #fbbf24)' }}
+        style={{ filter: 'drop-shadow(0 0 4px rgba(251,191,36,0.4))' }}
       />
     );
   if (type === 'gltf')
-    return <Globe className="w-[14px] h-[14px] text-emerald-400" style={{ filter: 'drop-shadow(0 0 2px #34d399)' }} />;
+    return <Globe className="w-[14px] h-[14px] text-emerald-400" style={{ filter: 'drop-shadow(0 0 4px rgba(52,211,153,0.4))' }} />;
   if (type === 'gltf_part')
-    return <Package className="w-[14px] h-[14px] text-teal-400" style={{ filter: 'drop-shadow(0 0 2px #2dd4bf)' }} />;
+    return <Package className="w-[14px] h-[14px] text-teal-400" style={{ filter: 'drop-shadow(0 0 4px rgba(45,212,191,0.4))' }} />;
   if (type === 'texture' || type === 'decal')
-    return <Layers className="w-[14px] h-[14px] text-orange-400" style={{ filter: 'drop-shadow(0 0 2px #fb923c)' }} />;
+    return <Layers className="w-[14px] h-[14px] text-orange-400" style={{ filter: 'drop-shadow(0 0 4px rgba(251,146,60,0.4))' }} />;
 
   switch (geom) {
     case 'box':
-      return <Box className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }} />;
+      return <Box className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
     case 'sphere':
-      return <Circle className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }} />;
+      return <Circle className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
     case 'plane':
-      return <Square className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }} />;
+      return <Square className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
     case 'cylinder':
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="w-[14px] h-[14px] text-sky-400"
-          style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }}
-        >
-          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
-          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"></path>
-        </svg>
-      );
+      return <Cylinder className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
     case 'cone':
-      return (
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          className="w-[14px] h-[14px] text-sky-400"
-          style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }}
-        >
-          <path d="M12 2L2 20h20L12 2z"></path>
-          <ellipse cx="12" cy="20" rx="10" ry="2"></ellipse>
-        </svg>
-      );
+      return <Triangle className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
     default:
-      return <Box className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 2px #38bdf8)' }} />;
+      return <Box className="w-[14px] h-[14px] text-sky-400" style={{ filter: 'drop-shadow(0 0 4px rgba(56,189,248,0.4))' }} />;
   }
 };
 
@@ -441,14 +420,14 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
           }
           useStore.getState().openContextMenu(e.clientX, e.clientY, 'hierarchy', obj.id);
         }}
-        className={`group flex items-center w-full cursor-pointer select-none border-b border-bg-deep/50 ${
-          isDragOver ? 'bg-accent/30' : ''
+        className={`group flex items-center w-full cursor-pointer select-none border-b border-zinc-900/40 transition-colors ${
+          isDragOver ? 'bg-blue-500/20 border-blue-400/50' : ''
         } ${
           isSelected 
-            ? 'bg-accent text-white' 
+            ? 'bg-blue-600 text-white font-medium shadow-[0_0_12px_rgba(59,130,246,0.35)] border-l-2 border-l-blue-400' 
             : isMarqueeSelected 
               ? 'bg-amber-500/20 text-amber-300 border-l-2 border-l-amber-500' 
-              : 'text-text-primary hover:bg-bg-panel'
+              : 'text-zinc-300 hover:text-white hover:bg-zinc-900/70'
         }`}
       >
         <div
@@ -463,7 +442,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
                   setIsExpanded(!isExpanded);
                 }
               }}
-              className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0"
+              className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0"
             >
               {hasChildren ? (
                 isExpanded ? (
@@ -481,7 +460,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
               <input
                 autoFocus
                 defaultValue={obj.name}
-                className="text-[12px] bg-bg-deep border border-accent text-white px-1 py-[1px] outline-none w-full ml-0.5 rounded-sm"
+                className="text-[12px] bg-zinc-900 border border-blue-500 text-white px-1.5 py-[2px] outline-none w-full ml-0.5 rounded shadow-inner"
                 onBlur={() => setRenamingId(null)}
                 onClick={(e) => e.stopPropagation()}
                 onKeyDown={(e) => {
@@ -496,14 +475,14 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
             ) : (
               <div className="flex items-center gap-1.5 min-w-0 flex-1 truncate">
                 <span
-                  className={`truncate text-[12px] font-mono tracking-tight ${
+                  className={`truncate text-[12px] font-mono tracking-tight transition-colors ${
                     isSelected 
                       ? 'font-medium text-white' 
                       : isMarqueeSelected 
                         ? 'font-medium text-amber-300' 
                         : (obj.type === 'texture' || obj.type === 'decal')
                           ? 'text-orange-300'
-                          : 'text-text-primary'
+                          : 'text-zinc-300 group-hover:text-white'
                   }`}
                 >
                   {(obj.type === 'texture' || obj.type === 'decal')
@@ -565,7 +544,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
                 e.stopPropagation();
                 updateObject(obj.id, { visible: obj.visible === false ? true : false });
               }}
-              className={`p-0.5 hover:bg-bg-deep rounded transition-colors ${obj.visible === false ? 'text-accent' : 'text-text-secondary opacity-0 group-hover:opacity-100'}`}
+              className={`p-1 hover:bg-zinc-800 rounded transition-colors ${obj.visible === false ? 'text-blue-400' : 'text-zinc-500 hover:text-zinc-200 opacity-0 group-hover:opacity-100'}`}
               title={obj.visible === false ? 'Show' : 'Hide'}
             >
               {obj.visible === false ? <EyeOff size={12} /> : <Eye size={12} />}
@@ -575,7 +554,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
                 e.stopPropagation();
                 updateObject(obj.id, { locked: !obj.locked });
               }}
-              className={`p-0.5 hover:bg-bg-deep rounded transition-colors ${obj.locked ? 'text-amber-500' : 'text-text-secondary opacity-0 group-hover:opacity-100'}`}
+              className={`p-1 hover:bg-zinc-800 rounded transition-colors ${obj.locked ? 'text-amber-400' : 'text-zinc-500 hover:text-zinc-200 opacity-0 group-hover:opacity-100'}`}
               title={obj.locked ? 'Unlock' : 'Lock'}
             >
               {obj.locked ? <Lock size={12} /> : <Unlock size={12} />}
@@ -1103,28 +1082,43 @@ export default function HierarchyPanel() {
   };
 
   return (
-    <div role="region" aria-label="Hierarchy Panel (Explorer)" className="flex flex-col h-full overflow-hidden select-none bg-bg-surface/80 backdrop-blur-md">
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-neutral-900/50">
-        <span className="text-[10px] font-bold tracking-widest uppercase text-neutral-500">Explorer</span>
+    <div role="region" aria-label="Hierarchy Panel (Explorer)" className="flex flex-col h-full overflow-hidden select-none bg-[#0d0f12] border-r border-zinc-800/80">
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+          <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono">EXPLORER</span>
+          <span className="text-[10px] font-mono text-zinc-400 bg-zinc-900 border border-zinc-800/80 px-1.5 py-0.5 rounded-full">
+            {objects.length}
+          </span>
+        </div>
         <button
           onClick={toggleSidebar}
-          className="p-1 hover:bg-neutral-800 rounded-md text-neutral-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+          className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
           title="Collapse Panel"
         >
           <ChevronLeft size={14} />
         </button>
       </div>
 
-      <div className="p-1 px-2 border-b border-border bg-transparent shrink-0">
+      <div className="p-2 px-3 border-b border-zinc-800/80 bg-zinc-950/40 shrink-0">
         <div className="relative flex items-center">
-          <Search size={13} className="absolute left-2 text-text-secondary pointer-events-none" />
+          <Search size={13} className="absolute left-2.5 text-zinc-500 pointer-events-none" />
           <input
             type="text"
-            placeholder="Filter workspace..."
+            placeholder="Filter hierarchy..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-bg-deep border border-border rounded-sm py-1 pl-7 pr-2 text-[11px] text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-accent focus:ring-[0.5px] focus:ring-accent transition-all"
+            className="w-full bg-zinc-900/90 hover:bg-zinc-900 border border-zinc-800/90 rounded-lg py-1.5 pl-8 pr-7 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 transition-all font-sans"
           />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery('')}
+              className="absolute right-2 text-zinc-500 hover:text-zinc-300 p-0.5 rounded cursor-pointer"
+              title="Clear filter"
+            >
+              <X size={12} />
+            </button>
+          )}
         </div>
       </div>
 
@@ -1146,32 +1140,40 @@ export default function HierarchyPanel() {
         }}
       >
         {/* World Settings Node */}
-        <div className="group flex flex-col w-full mb-1">
+        <div className="group flex flex-col w-full mb-0.5">
           <div
             onClick={() => useStore.getState().selectObject('world_settings')}
-            className={`flex items-center w-full cursor-pointer select-none hover:bg-bg-panel/50 ${selectedIds.includes('world_settings') ? 'bg-bg-panel/50 text-white' : 'text-text-primary'}`}
+            className={`flex items-center w-full cursor-pointer select-none rounded-sm transition-colors ${
+              selectedIds.includes('world_settings')
+                ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(59,130,246,0.35)] border-l-2 border-l-blue-400'
+                : 'text-zinc-300 hover:text-white hover:bg-zinc-900/70'
+            }`}
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[4px] pr-2">
               <div className="w-[18px] h-[18px] flex items-center justify-center shrink-0">
                 <span className="w-[14px]" />
               </div>
-              <Sun size={14} className="text-amber-400" style={{ filter: 'drop-shadow(0 0 2px #eab308)' }} />
+              <Sun size={14} className="text-amber-400" style={{ filter: 'drop-shadow(0 0 4px rgba(251,191,36,0.4))' }} />
               <span className="truncate text-[12px] font-medium font-mono">World Settings</span>
             </div>
           </div>
         </div>
 
         {/* Gameplay Settings Node */}
-        <div className="group flex flex-col w-full mb-1">
+        <div className="group flex flex-col w-full mb-0.5">
           <div
             onClick={() => useStore.getState().selectObject('gameplay_settings')}
-            className={`flex items-center w-full cursor-pointer select-none hover:bg-bg-panel/50 ${selectedIds.includes('gameplay_settings') ? 'bg-bg-panel/50 text-white' : 'text-text-primary'}`}
+            className={`flex items-center w-full cursor-pointer select-none rounded-sm transition-colors ${
+              selectedIds.includes('gameplay_settings')
+                ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(59,130,246,0.35)] border-l-2 border-l-blue-400'
+                : 'text-zinc-300 hover:text-white hover:bg-zinc-900/70'
+            }`}
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[4px] pr-2">
               <div className="w-[18px] h-[18px] flex items-center justify-center shrink-0">
                 <span className="w-[14px]" />
               </div>
-              <Gamepad2 size={14} className="text-emerald-400" style={{ filter: 'drop-shadow(0 0 2px #10b981)' }} />
+              <Gamepad2 size={14} className="text-emerald-400" style={{ filter: 'drop-shadow(0 0 4px rgba(52,211,153,0.4))' }} />
               <span className="truncate text-[12px] font-medium font-mono">Gameplay Settings</span>
             </div>
           </div>
@@ -1182,7 +1184,7 @@ export default function HierarchyPanel() {
           onDragOver={handleWorkspaceDragOver}
           onDragLeave={handleWorkspaceDragLeave}
           onDrop={handleWorkspaceDrop}
-          className={`group flex flex-col w-full transition-colors duration-150 ${isWorkspaceDragOver ? 'bg-accent/20 border-y border-accent/40' : ''}`}
+          className={`group flex flex-col w-full transition-colors duration-150 ${isWorkspaceDragOver ? 'bg-blue-500/20 border-y border-blue-400/50' : ''}`}
         >
           <div
             onClick={() => setWorkspaceExpanded(!workspaceExpanded)}
@@ -1191,17 +1193,17 @@ export default function HierarchyPanel() {
               e.stopPropagation();
               useStore.getState().openContextMenu(e.clientX, e.clientY, 'workspace', null);
             }}
-            className="flex items-center w-full cursor-pointer select-none text-text-primary hover:bg-bg-panel"
+            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0">
+              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
                 {workspaceExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
               </div>
-              <Globe size={14} className="text-emerald-400" />
+              <Globe size={14} className="text-emerald-400" style={{ filter: 'drop-shadow(0 0 4px rgba(52,211,153,0.4))' }} />
               <span className="truncate text-[12px] font-medium">Workspace</span>
             </div>
           </div>
@@ -1224,19 +1226,19 @@ export default function HierarchyPanel() {
         >
           <div
             onClick={() => setStarterPlayerExpanded(!starterPlayerExpanded)}
-            className="flex items-center w-full cursor-pointer select-none text-text-primary hover:bg-bg-panel"
+            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0">
+              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
                 {starterPlayerExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
               </div>
-              <User size={14} className="text-violet-400" style={{ filter: 'drop-shadow(0 0 2px #8b5cf6)' }} />
+              <User size={14} className="text-violet-400" style={{ filter: 'drop-shadow(0 0 3px #8b5cf6)' }} />
               <span className="truncate text-[12px] font-medium">Starter Player</span>
-              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-violet-400/60 pr-1">service</span>
+              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
             </div>
           </div>
 
@@ -1253,19 +1255,19 @@ export default function HierarchyPanel() {
         <div className="group flex flex-col w-full mt-1 transition-colors duration-150">
           <div
             onClick={() => setStarterGuiExpanded(!starterGuiExpanded)}
-            className="flex items-center w-full cursor-pointer select-none text-text-primary hover:bg-bg-panel"
+            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0">
+              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
                 {starterGuiExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
               </div>
-              <Layers size={14} className="text-cyan-400" style={{ filter: 'drop-shadow(0 0 2px #06b6d4)' }} />
+              <Layers size={14} className="text-cyan-400" style={{ filter: 'drop-shadow(0 0 3px #06b6d4)' }} />
               <span className="truncate text-[12px] font-medium">StarterGui (HUD & UI)</span>
-              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-cyan-400/60 pr-1">service</span>
+              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
             </div>
           </div>
 
@@ -1287,19 +1289,19 @@ export default function HierarchyPanel() {
         >
           <div
             onClick={() => setAssetVaultExpanded(!assetVaultExpanded)}
-            className="flex items-center w-full cursor-pointer select-none text-text-primary hover:bg-bg-panel"
+            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0">
+              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
                 {assetVaultExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
               </div>
-              <Package size={14} className="text-purple-400" style={{ filter: 'drop-shadow(0 0 2px #a855f7)' }} />
+              <Package size={14} className="text-purple-400" style={{ filter: 'drop-shadow(0 0 3px #a855f7)' }} />
               <span className="truncate text-[12px] font-medium">Asset Vault</span>
-              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-purple-400/60 pr-1">service</span>
+              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
             </div>
           </div>
 
@@ -1317,7 +1319,7 @@ export default function HierarchyPanel() {
           onDragOver={handleLightingDragOver}
           onDragLeave={handleLightingDragLeave}
           onDrop={handleLightingDrop}
-          className={`group flex flex-col w-full mt-1 transition-colors duration-150 ${isLightingDragOver ? 'bg-accent/20 border-y border-accent/40' : ''}`}
+          className={`group flex flex-col w-full mt-1 transition-colors duration-150 ${isLightingDragOver ? 'bg-blue-500/20 border-y border-blue-400/50' : ''}`}
         >
           <div
             onClick={() => setLightingExpanded(!lightingExpanded)}
@@ -1326,19 +1328,19 @@ export default function HierarchyPanel() {
               e.stopPropagation();
               useStore.getState().openContextMenu(e.clientX, e.clientY, 'lighting', null);
             }}
-            className="flex items-center w-full cursor-pointer select-none text-text-primary hover:bg-bg-panel"
+            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-text-secondary hover:text-text-primary transition-colors shrink-0">
+              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
                 {lightingExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
               </div>
-              <Sun size={14} className="text-amber-400 fill-amber-400/20" style={{ filter: 'drop-shadow(0 0 2px #f59e0b)' }} />
+              <Sun size={14} className="text-amber-400 fill-amber-400/20" style={{ filter: 'drop-shadow(0 0 3px #f59e0b)' }} />
               <span className="truncate text-[12px] font-medium">Lighting</span>
-              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-amber-400/60 pr-1">service</span>
+              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
             </div>
           </div>
 

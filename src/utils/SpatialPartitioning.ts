@@ -906,7 +906,7 @@ export class SceneSpatialIndex {
     for (let i = 0; i < storeObjects.length; i++) {
       const obj = storeObjects[i];
       // Skip system helpers or celestial objects (sun/moon)
-      if (obj.id === 'obj_sun' || obj.id === 'obj_moon') continue;
+      if (obj.id === 'obj_sun' || obj.id === 'obj_moon' || obj.id === 'sun-light' || obj.id === 'moon-light' || obj.type === 'SUN' || obj.type === 'MOON') continue;
 
       const node = nodeMap.get(obj.id);
       if (node) {

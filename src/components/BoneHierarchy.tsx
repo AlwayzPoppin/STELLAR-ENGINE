@@ -348,24 +348,25 @@ export default function BoneHierarchy() {
     <div
       role="region"
       aria-label="Bone Hierarchy"
-      className="flex flex-col h-full overflow-hidden select-none bg-bg-surface/80 backdrop-blur-md"
+      className="flex flex-col h-full overflow-hidden select-none bg-[#0d0f12] border-r border-zinc-800/80"
     >
       {/* Title block */}
-      <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-neutral-900/50">
-        <div className="flex items-center gap-1.5">
-          <FolderTree size={12} className="text-fuchsia-400" />
-          <span className="text-[10px] font-bold tracking-widest uppercase text-fuchsia-300">
-            Bone Hierarchy
+      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_rgba(217,70,239,0.9)]" />
+          <FolderTree size={13} className="text-fuchsia-400" />
+          <span className="text-[11px] font-bold tracking-wider uppercase text-zinc-200 font-mono">
+            BONE HIERARCHY
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           {/* Quick toggle fingers */}
           <button
             onClick={() => setHideFingers(!hideFingers)}
-            className={`p-1 px-2 rounded text-[9px] font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
+            className={`p-1 px-2 rounded-md text-[9px] font-mono font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
               hideFingers
-                ? 'bg-purple-950/40 border-purple-500/40 text-purple-300 shadow-[0_0_6px_rgba(168,85,247,0.15)]'
-                : 'bg-neutral-800 border-neutral-700 text-neutral-400 hover:text-white hover:bg-neutral-700'
+                ? 'bg-purple-950/50 border-purple-500/50 text-purple-300 shadow-[0_0_6px_rgba(168,85,247,0.2)]'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
             title={hideFingers ? 'Show Finger Bones' : 'Hide Finger Bones'}
           >
@@ -376,10 +377,10 @@ export default function BoneHierarchy() {
           {/* Symmetrical rigging toggle */}
           <button
             onClick={() => setRiggingSymmetry(!riggingSymmetry)}
-            className={`p-1 px-2 rounded text-[9px] font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
+            className={`p-1 px-2 rounded-md text-[9px] font-mono font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
               riggingSymmetry
-                ? 'bg-fuchsia-950/40 border-fuchsia-500/40 text-fuchsia-300 shadow-[0_0_6px_rgba(217,70,239,0.15)]'
-                : 'bg-neutral-800 border-neutral-700 text-neutral-400 hover:text-white hover:bg-neutral-700'
+                ? 'bg-fuchsia-950/50 border-fuchsia-500/50 text-fuchsia-300 shadow-[0_0_6px_rgba(217,70,239,0.2)]'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white hover:bg-zinc-800'
             }`}
             title={riggingSymmetry ? 'Disable Symmetrical Rigging' : 'Enable Symmetrical Rigging'}
           >
@@ -403,7 +404,7 @@ export default function BoneHierarchy() {
           
           <button
             onClick={toggleSidebar}
-            className="p-1 hover:bg-neutral-800 rounded-md text-neutral-500 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
+            className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
             title="Collapse Panel"
           >
             <ChevronRight size={14} />
@@ -412,15 +413,15 @@ export default function BoneHierarchy() {
       </div>
 
       {/* Search filter */}
-      <div className="p-1 px-2 border-b border-border bg-transparent shrink-0">
+      <div className="p-2 px-3 border-b border-zinc-800/80 bg-zinc-950/40 shrink-0">
         <div className="relative flex items-center">
-          <Search size={13} className="absolute left-2 text-text-secondary pointer-events-none" />
+          <Search size={13} className="absolute left-2.5 text-zinc-500 pointer-events-none" />
           <input
             type="text"
             placeholder="Search bones..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-bg-deep border border-border rounded-sm py-1 pl-7 pr-2 text-[11px] text-text-primary placeholder:text-text-secondary/50 focus:outline-none focus:border-fuchsia-500 focus:ring-[0.5px] focus:ring-fuchsia-500 transition-all font-mono"
+            className="w-full bg-zinc-900/90 hover:bg-zinc-900 border border-zinc-800/90 rounded-lg py-1.5 pl-8 pr-2 text-[11px] text-zinc-200 placeholder:text-zinc-500 focus:outline-none focus:border-fuchsia-500 focus:ring-1 focus:ring-fuchsia-500/40 transition-all font-mono"
           />
         </div>
       </div>

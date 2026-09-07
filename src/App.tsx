@@ -167,7 +167,7 @@ export default function App() {
         {/* Left Panel - Outliner / Bone Hierarchy */}
         {sidebarVisible && (
           <section
-            className="relative bg-bg-surface flex flex-col overflow-hidden hidden lg:flex"
+            className="relative bg-[#0d0f12] flex flex-col overflow-hidden hidden lg:flex border-r border-zinc-800/80"
             style={{ width: `${sidebarWidth}px` }}
           >
             {isAnimationMode ? <BoneHierarchy /> : <HierarchyPanel />}
@@ -175,7 +175,7 @@ export default function App() {
             {/* Resizer Handle */}
             <div
               className={`absolute top-0 right-0 w-[6px] h-full cursor-col-resize z-50 transition-colors duration-200 ${
-                isDragging ? 'bg-accent' : 'bg-transparent hover:bg-accent/40'
+                isDragging ? 'bg-blue-500' : 'bg-transparent hover:bg-blue-500/50'
               }`}
               onMouseDown={handleMouseDown}
             />
@@ -210,18 +210,18 @@ export default function App() {
 
         {/* Right Panel - Inspector / Animation Sidebar */}
         {inspectorVisible && (
-          <section className="bg-bg-surface flex flex-col overflow-hidden hidden lg:flex">
+          <section className="bg-[#0d0f12] flex flex-col overflow-hidden hidden lg:flex border-l border-zinc-800/80">
             {isAnimationMode ? <AnimationSidebar /> : <InspectorPanel />}
           </section>
         )}
 
         {/* Bottom Panel - Content/Console or Timeline */}
         {isAnimationMode ? (
-          <section className={`bg-bg-surface flex flex-col overflow-hidden ${bottomSpanClass}`}>
+          <section className={`bg-[#0d0f12] flex flex-col overflow-hidden ${bottomSpanClass} border-t border-zinc-800/80`}>
             <TimelinePanel />
           </section>
         ) : bottomPanelVisible ? (
-          <section className={`bg-bg-surface col-span-1 flex flex-col overflow-hidden ${bottomSpanClass}`}>
+          <section className={`bg-[#0d0f12] col-span-1 flex flex-col overflow-hidden ${bottomSpanClass} border-t border-zinc-800/80`}>
             <BottomPanel />
           </section>
         ) : null}

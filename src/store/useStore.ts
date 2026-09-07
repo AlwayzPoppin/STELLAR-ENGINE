@@ -1043,7 +1043,7 @@ const createDefaultObjects = (): SceneObject[] => [
     rotation: [0, 0, 0],
     scale: [1, 1, 1],
     physics: 'dynamic',
-    material: { color: '#ffffff', roughness: 0.2, metalness: 0.8, envMapIntensity: 1 },
+    material: { color: '#4f46e5', roughness: 0.3, metalness: 0.2, envMapIntensity: 1 },
   },
   {
     id: 'obj_2',
@@ -1054,7 +1054,7 @@ const createDefaultObjects = (): SceneObject[] => [
     rotation: [0, 0, 0],
     scale: [1, 1, 1],
     physics: 'dynamic',
-    material: { color: '#ff4400', roughness: 0.1, metalness: 0.9, envMapIntensity: 1 },
+    material: { color: '#f97316', roughness: 0.2, metalness: 0.3, envMapIntensity: 1 },
   },
   {
     id: 'obj_3',
@@ -1067,7 +1067,7 @@ const createDefaultObjects = (): SceneObject[] => [
     physics: 'fixed',
     anchored: true,
     isSolid: true,
-    material: { color: '#222222', roughness: 0.1, metalness: 0.1, envMapIntensity: 0.5 },
+    material: { color: '#71717a', roughness: 0.6, metalness: 0.1, envMapIntensity: 0.8 },
   },
   {
     id: 'starter_player',
@@ -1111,7 +1111,7 @@ const createDefaultObjects = (): SceneObject[] => [
 ];
 
 const defaultEnvironment: EnvironmentSettings = {
-  ambientIntensity: 0.2,
+  ambientIntensity: 0.6,
   directionalIntensity: 1.5,
   bloomIntensity: 1.5,
   bloomMipmapBlur: true,
@@ -5783,7 +5783,7 @@ export const useStore = create<EngineState>()(
           rotation: [0, 0, 0],
           scale: [1, 1, 1],
           physics: type === 'plane' ? 'fixed' : 'dynamic',
-          material: { color: '#ffffff', roughness: 0.5, metalness: 0, envMapIntensity: 1 },
+          material: { color: '#4f46e5', roughness: 0.3, metalness: 0.2, envMapIntensity: 1 },
         });
       },
       setParent: (childId, parentId) =>

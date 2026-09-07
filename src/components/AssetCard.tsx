@@ -13,90 +13,90 @@ export const getCategoryMeta = (category: string) => {
   switch (category) {
     case 'Models':
       return {
-        color: 'sky',
-        border: 'border-sky-500/20 group-hover:border-sky-500/60',
-        text: 'text-sky-400',
-        bg: 'bg-sky-500/10',
-        dot: 'bg-sky-500',
-        glow: 'group-hover:shadow-[0_0_15px_rgba(56,189,248,0.25)]',
-        badge: 'bg-sky-500/10 text-sky-400 border-sky-500/20',
+        color: 'blue',
+        border: 'border-zinc-800/80 group-hover:border-blue-500/60',
+        text: 'text-blue-400',
+        bg: 'bg-blue-500/10',
+        dot: 'bg-blue-500',
+        glow: 'group-hover:shadow-[0_0_15px_rgba(59,130,246,0.25)]',
+        badge: 'bg-blue-500/10 text-blue-400 border-blue-500/30',
         icon: Box,
       };
     case 'Textures':
       return {
         color: 'orange',
-        border: 'border-orange-500/20 group-hover:border-orange-500/60',
+        border: 'border-zinc-800/80 group-hover:border-orange-500/60',
         text: 'text-orange-400',
         bg: 'bg-orange-500/10',
         dot: 'bg-orange-500',
         glow: 'group-hover:shadow-[0_0_15px_rgba(251,146,60,0.25)]',
-        badge: 'bg-orange-500/10 text-orange-400 border-orange-500/20',
+        badge: 'bg-orange-500/10 text-orange-400 border-orange-500/30',
         icon: ImageIcon,
       };
     case 'Materials':
       return {
-        color: 'violet',
-        border: 'border-violet-500/20 group-hover:border-violet-500/60',
-        text: 'text-violet-400',
-        bg: 'bg-violet-500/10',
-        dot: 'bg-violet-500',
-        glow: 'group-hover:shadow-[0_0_15px_rgba(192,132,252,0.25)]',
-        badge: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
+        color: 'indigo',
+        border: 'border-zinc-800/80 group-hover:border-indigo-500/60',
+        text: 'text-indigo-400',
+        bg: 'bg-indigo-500/10',
+        dot: 'bg-indigo-500',
+        glow: 'group-hover:shadow-[0_0_15px_rgba(99,102,241,0.25)]',
+        badge: 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30',
         icon: Layers,
       };
     case 'Scripts':
       return {
         color: 'emerald',
-        border: 'border-emerald-500/20 group-hover:border-emerald-500/60',
+        border: 'border-zinc-800/80 group-hover:border-emerald-500/60',
         text: 'text-emerald-400',
         bg: 'bg-emerald-500/10',
         dot: 'bg-emerald-500',
         glow: 'group-hover:shadow-[0_0_15px_rgba(52,211,153,0.25)]',
-        badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
+        badge: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30',
         icon: FileCode2,
       };
     case 'Audio':
       return {
         color: 'amber',
-        border: 'border-amber-500/20 group-hover:border-amber-500/60',
+        border: 'border-zinc-800/80 group-hover:border-amber-500/60',
         text: 'text-amber-400',
         bg: 'bg-amber-500/10',
         dot: 'bg-amber-500',
         glow: 'group-hover:shadow-[0_0_15px_rgba(251,191,36,0.25)]',
-        badge: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
+        badge: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
         icon: Music,
       };
     case 'Prefabs':
       return {
         color: 'rose',
-        border: 'border-rose-500/20 group-hover:border-rose-500/60',
+        border: 'border-zinc-800/80 group-hover:border-rose-500/60',
         text: 'text-rose-400',
         bg: 'bg-rose-500/10',
         dot: 'bg-rose-500',
         glow: 'group-hover:shadow-[0_0_15px_rgba(251,113,133,0.25)]',
-        badge: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
+        badge: 'bg-rose-500/10 text-rose-400 border-rose-500/30',
         icon: Play,
       };
     case 'Scenes':
       return {
-        color: 'teal',
-        border: 'border-teal-500/20 group-hover:border-teal-500/60',
-        text: 'text-teal-400',
-        bg: 'bg-teal-500/10',
-        dot: 'bg-teal-500',
-        glow: 'group-hover:shadow-[0_0_15px_rgba(45,212,191,0.25)]',
-        badge: 'bg-teal-500/10 text-teal-400 border-teal-500/20',
+        color: 'cyan',
+        border: 'border-zinc-800/80 group-hover:border-cyan-500/60',
+        text: 'text-cyan-400',
+        bg: 'bg-cyan-500/10',
+        dot: 'bg-cyan-500',
+        glow: 'group-hover:shadow-[0_0_15px_rgba(6,182,212,0.25)]',
+        badge: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30',
         icon: Compass,
       };
     default:
       return {
-        color: 'neutral',
-        border: 'border-neutral-500/20 group-hover:border-neutral-500/60',
-        text: 'text-neutral-400',
-        bg: 'bg-neutral-500/10',
-        dot: 'bg-neutral-500',
-        glow: 'shadow-sm',
-        badge: 'bg-neutral-500/10 text-neutral-400 border-neutral-500/20',
+        color: 'zinc',
+        border: 'border-zinc-800/80 group-hover:border-zinc-700',
+        text: 'text-zinc-400',
+        bg: 'bg-zinc-800/40',
+        dot: 'bg-zinc-500',
+        glow: 'group-hover:shadow-[0_0_15px_rgba(113,113,122,0.2)]',
+        badge: 'bg-zinc-800/60 text-zinc-400 border-zinc-700/50',
         icon: Box,
       };
   }
@@ -366,10 +366,10 @@ export function AssetCard({
   return (
     <div
       ref={cardRef}
-      className={`w-24 h-28 flex flex-col bg-bg-panel/40 backdrop-blur-sm border rounded-xl overflow-hidden cursor-pointer transition-all duration-200 select-none group relative ${
+      className={`w-24 h-28 flex flex-col bg-zinc-900/60 hover:bg-zinc-800/70 backdrop-blur-sm border rounded-xl overflow-hidden cursor-pointer transition-all duration-200 select-none group relative shadow-xs ${
         isPickingAsset
-          ? 'border-accent shadow-[0_0_12px_rgba(56,189,248,0.3)] animate-pulse hover:scale-105'
-          : `border-border/60 ${meta.glow} ${glowBorderClass}`
+          ? 'border-blue-500 shadow-[0_0_14px_rgba(59,130,246,0.35)] animate-pulse hover:scale-105'
+          : `${meta.border} ${meta.glow}`
       }`}
       draggable={!isPickingAsset && !isRenaming}
       onDragStart={(e) => {
@@ -600,8 +600,8 @@ export function AssetCard({
     >
       {/* Selection Overlay */}
       {isPickingAsset && (
-        <div className="absolute inset-0 bg-accent/10 group-hover:bg-accent/20 transition-colors z-10 flex flex-col items-center justify-center pointer-events-none">
-          <div className="bg-bg-panel/85 backdrop-blur-sm border border-accent/30 rounded-lg px-1.5 py-0.5 text-[8px] font-bold text-accent shadow-md tracking-wide transform translate-y-2 group-hover:translate-y-0 transition-transform duration-200">
+        <div className="absolute inset-0 bg-blue-500/15 group-hover:bg-blue-500/25 transition-colors z-10 flex flex-col items-center justify-center pointer-events-none">
+          <div className="bg-zinc-950/90 backdrop-blur-sm border border-blue-500/40 rounded-lg px-2 py-0.5 text-[8px] font-mono font-bold text-blue-400 shadow-[0_0_10px_rgba(59,130,246,0.3)] tracking-wide transform translate-y-1 group-hover:translate-y-0 transition-transform duration-200">
             Link Asset
           </div>
         </div>
@@ -613,14 +613,14 @@ export function AssetCard({
           clearHoverState();
           onDelete(asset.id);
         }}
-        className="absolute top-1.5 right-1.5 bg-red-500/80 text-white rounded-lg p-1 opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-red-600 shadow-md backdrop-blur-sm cursor-pointer"
+        className="absolute top-1.5 right-1.5 bg-red-500/80 text-white rounded-lg p-1 opacity-0 group-hover:opacity-100 transition-opacity z-20 hover:bg-red-600 shadow-md backdrop-blur-sm cursor-pointer border-none"
         title="Delete Asset"
       >
         <Trash2 size={10} />
       </button>
 
       {/* Thumbnail Area - Top 70% */}
-      <div className="h-[70%] w-full relative overflow-hidden bg-neutral-950/45 flex items-center justify-center">
+      <div className="h-[70%] w-full relative overflow-hidden bg-[#090a0d] flex items-center justify-center border-b border-zinc-800/60">
         {asset.thumbnailUrl ? (
           <LazyImage
             src={asset.thumbnailUrl}
@@ -635,7 +635,7 @@ export function AssetCard({
       </div>
 
       {/* Metadata Strip - Bottom 30% */}
-      <div className="h-[30%] w-full px-2 py-1 flex flex-col justify-between bg-bg-panel/70 border-t border-border/40">
+      <div className="h-[30%] w-full px-2 py-1 flex flex-col justify-between bg-zinc-900/95 border-t border-zinc-800/80">
         {isRenaming ? (
           <input
             ref={inputRef}
@@ -652,7 +652,7 @@ export function AssetCard({
             }}
             onClick={(e) => e.stopPropagation()}
             onDoubleClick={(e) => e.stopPropagation()}
-            className="text-[9px] font-semibold text-text-primary bg-bg-deep border border-accent rounded px-1 py-0.5 focus:outline-none w-full"
+            className="text-[9px] font-mono font-semibold text-zinc-100 bg-zinc-950 border border-blue-500 rounded px-1.5 py-0.5 focus:outline-none w-full shadow-inner"
           />
         ) : (
           <span
@@ -661,17 +661,17 @@ export function AssetCard({
               clearHoverState();
               setRenamingAssetId(asset.id);
             }}
-            className="text-[9px] font-semibold text-text-primary truncate w-full text-left hover:text-accent transition-colors"
+            className="text-[9px] font-mono font-medium text-zinc-300 truncate w-full text-left group-hover:text-white hover:text-blue-400 transition-colors"
             title="Double-click to rename"
           >
             {asset.name}
           </span>
         )}
         <div className="flex items-center justify-between w-full mb-0.5">
-          <span className={`text-[7px] font-bold tracking-wider px-1 py-0.25 rounded-md border leading-none ${meta.badge}`}>
+          <span className={`text-[7px] font-mono font-bold tracking-wider px-1 py-0.25 rounded border leading-none uppercase ${meta.badge}`}>
             {assetCat.toUpperCase().slice(0, 5)}
           </span>
-          <span className="text-[7px] text-text-secondary/70 font-mono leading-none">
+          <span className="text-[7px] text-zinc-500 font-mono leading-none">
             {asset.type}
           </span>
         </div>

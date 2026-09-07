@@ -135,13 +135,6 @@ interface AssetStore {
 }
 
 const DEFAULT_ASSETS: Asset[] = [
-  { id: 'fire_pit', name: 'Fire Pit', type: 'model', url: '/Meshy_AI_fire_pit.glb', category: 'Models', source: 'system' },
-  { id: 'long_grass', name: 'Long Grass', type: 'model', url: '/Meshy_AI_long_grass_0519031509_texture.glb', category: 'Models', source: 'system' },
-  { id: 'short_grass', name: 'Short Grass', type: 'model', url: '/Meshy_AI_short_grass_0519031623_texture.glb', category: 'Models', source: 'system' },
-  { id: 'rocky_mountain', name: 'Rocky Mountain', type: 'model', url: '/rocky+mountain+3d+model.glb', category: 'Models', source: 'system' },
-  { id: 'stylized_tree', name: 'Stylized Tree', type: 'model', url: '/stylized+tree+3d+model.glb', category: 'Models', source: 'system' },
-  { id: 'dirt_ground', name: 'Dirt Ground', type: 'model', url: '/Meshy_AI_dirt_ground_0519042354_texture.glb', category: 'Models', source: 'system' },
-  { id: 'dirt_ground_2', name: 'Dirt Ground 2', type: 'model', url: '/Meshy_AI_dirt_ground_2_0519045015_texture.glb', category: 'Models', source: 'system' },
   { id: 'brick_wall', name: 'Brick Wall', type: 'model', url: '/brick+wall+3d+model.glb', category: 'Models', source: 'system' },
   { id: 'door', name: 'Door', type: 'model', url: '/door+3d+model.glb', category: 'Models', source: 'system' },
   { id: 'pine_tree', name: 'Pine Tree', type: 'model', url: '/pine+tree+3d+model.glb', category: 'Models', source: 'system' },

@@ -288,15 +288,18 @@ export default function AnimationSidebar() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#111116] border-l border-border select-none">
+    <div className="flex-1 flex flex-col h-full bg-[#0d0f12] border-l border-zinc-800/80 select-none">
       {/* Target Model Select Indicator */}
-      <div className="p-3 bg-bg-panel/40 border-b border-border/80 flex flex-col gap-1.5">
+      <div className="p-3 bg-zinc-950/60 border-b border-zinc-800/80 flex flex-col gap-1.5 shrink-0">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-text-secondary uppercase font-semibold tracking-wider font-mono">
-            Animation Target Model
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+            <span className="text-[10px] text-zinc-300 uppercase font-bold tracking-wider font-mono">
+              Animation Target Model
+            </span>
+          </div>
           {targetObj && (
-            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-accent/20 text-accent font-semibold font-mono">
+            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full bg-blue-950/50 border border-blue-800/60 text-blue-400 font-semibold font-mono">
               {targetObj.type.toUpperCase()}
             </span>
           )}
@@ -310,7 +313,7 @@ export default function AnimationSidebar() {
               useStore.getState().selectObject(newId);
             }
           }}
-          className="w-full bg-bg-deep border border-border text-text-primary px-2 py-1.5 rounded-[4px] text-[11px] font-mono focus:border-accent focus:outline-none transition-colors cursor-pointer"
+          className="w-full bg-zinc-900 border border-zinc-800 text-zinc-200 px-2 py-1.5 rounded-lg text-[11px] font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 focus:outline-none transition-colors cursor-pointer"
         >
           <option value="">-- No Model Selected --</option>
           {objects
@@ -329,16 +332,16 @@ export default function AnimationSidebar() {
       </div>
 
       {/* Tab Switcher Buttons */}
-      <div className="flex bg-bg-deep border-b border-border p-1">
+      <div className="flex bg-zinc-950/80 border-b border-zinc-800/80 p-1.5 gap-1 shrink-0">
         <button
           onClick={() => {
             setActiveTab('bone');
             if ((activeTool as string) === 'weightPaint') setActiveTool('select');
           }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
             activeTab === 'bone'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              ? 'bg-blue-600 text-white shadow-[0_0_10px_rgba(59,130,246,0.35)]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
           }`}
         >
           <FolderTree size={12} />
@@ -349,10 +352,10 @@ export default function AnimationSidebar() {
             setActiveTab('face');
             if ((activeTool as string) === 'weightPaint') setActiveTool('select');
           }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
             activeTab === 'face'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              ? 'bg-blue-600 text-white shadow-[0_0_10px_rgba(59,130,246,0.35)]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
           }`}
         >
           <Smile size={12} />
@@ -363,10 +366,10 @@ export default function AnimationSidebar() {
             setActiveTab('paint');
             if ((activeTool as string) !== 'weightPaint') setActiveTool('weightPaint');
           }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
+          className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-[11px] font-medium transition-all cursor-pointer ${
             activeTab === 'paint'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
+              ? 'bg-blue-600 text-white shadow-[0_0_10px_rgba(59,130,246,0.35)]'
+              : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
           }`}
         >
           <Paintbrush size={12} />
