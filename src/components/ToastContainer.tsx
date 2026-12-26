@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertOctagon, AlertTriangle, Info, X } from 'lucide-react';
 import { useToastStore, Toast } from '../store/useToastStore';
 
@@ -52,8 +52,8 @@ function ToastItem({ toast }: { toast: Toast }) {
 
   return (
     <div
-      role="alert"
-      className={`flex items-start gap-3 p-3.5 rounded-lg bg-neutral-950/85 backdrop-blur-md shadow-2xl transition-all duration-300 transform pointer-events-auto select-none ${getBorderColor()} ${
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      className={`flex items-start gap-3 p-3.5 rounded-lg bg-neutral-950/90 backdrop-blur-md shadow-2xl transition-all duration-200 transform select-none ${getBorderColor()} ${
         mounted ? 'translate-x-0 opacity-100' : 'translate-x-12 opacity-0'
       }`}
       style={{
@@ -63,7 +63,7 @@ function ToastItem({ toast }: { toast: Toast }) {
       <div className="mt-0.5">{getIcon()}</div>
       
       <div className="flex-1 min-w-0">
-        <h4 className="text-xs font-semibold text-neutral-100 leading-tight">
+        <h4 className="text-xs font-semibold text-neutral-100 leading-tight break-words">
           {toast.title}
         </h4>
         {toast.message && (
@@ -74,8 +74,10 @@ function ToastItem({ toast }: { toast: Toast }) {
       </div>
 
       <button
+        type="button"
+        aria-label="Dismiss notification"
         onClick={handleDismiss}
-        className="p-0.5 text-neutral-500 hover:text-neutral-200 hover:bg-neutral-800/40 rounded transition-all cursor-pointer shrink-0"
+        className="pointer-events-auto p-1 text-neutral-400 hover:text-neutral-200 hover:bg-neutral-800/40 rounded transition-all cursor-pointer shrink-0"
         title="Dismiss notification"
       >
         <X size={14} />
@@ -89,8 +91,9 @@ export default function ToastContainer() {
 
   return (
     <div
-      aria-live="polite"
-      className="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+      role="region"
+      aria-label="Notifications"
+      className="fixed bottom-10 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-[calc(100%-2rem)] pointer-events-none"
     >
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} />

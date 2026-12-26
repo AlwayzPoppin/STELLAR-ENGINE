@@ -16,20 +16,23 @@ describe('SerializationManager', () => {
     vi.useRealTimers();
   });
 
-  it('should filter out transient objects like gltf_part and celestial sun/moon', () => {
+  it('filters transient model visuals while preserving legacy celestial light settings', () => {
     const objects = [
       { id: 'cube_1', name: 'Cube', type: 'mesh', position: [0, 0, 0] },
       { id: 'part_sub', name: 'SubMesh', type: 'gltf_part' },
-      { id: 'obj_sun', name: 'Sun', type: 'light' },
-      { id: 'obj_moon', name: 'Moon', type: 'light' },
+      { id: 'obj_sun', name: 'Sun', type: 'light', lightProps: { intensity: 5 } },
+      { id: 'obj_moon', name: 'Moon', type: 'light', lightProps: { intensity: 0.4 } },
+      { id: 'obj_sun', name: 'Obsolete Sun Model', type: 'mesh' },
       { id: 'sky_sun', name: 'SkySun', type: 'mesh', url: 'https://example.com/_shining_sun_texture.png' },
       { id: 'sphere_1', name: 'Sphere', type: 'mesh', position: [1, 2, 3] },
     ];
 
     const sanitized = sanitizeObjectsSync(objects);
-    expect(sanitized.length).toBe(2);
+    expect(sanitized.length).toBe(4);
     expect(sanitized[0].id).toBe('cube_1');
-    expect(sanitized[1].id).toBe('sphere_1');
+    expect(sanitized[1].lightProps.intensity).toBe(5);
+    expect(sanitized[2].lightProps.intensity).toBe(0.4);
+    expect(sanitized[3].id).toBe('sphere_1');
   });
 
   it('should sanitize material texture objects and properties cleanly', () => {

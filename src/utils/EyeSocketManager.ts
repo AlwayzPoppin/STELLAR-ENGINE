@@ -142,7 +142,6 @@ export function applyEyeSocketInset(
   const origArray = mesh.userData.originalPreSocketPositions as Float32Array;
   const vPos = new THREE.Vector3();
   const vWorld = new THREE.Vector3();
-  const meshWorldInv = mesh.matrixWorld.clone().invert();
 
   // Forward direction in mesh local space (+Z forward)
   const forwardLocal = new THREE.Vector3(0, 0, 1);

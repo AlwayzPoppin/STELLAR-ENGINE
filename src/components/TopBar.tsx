@@ -1,4 +1,6 @@
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
 import React from 'react';
+import EditorMenus from './EditorMenus';
 import { createPortal } from 'react-dom';
 import {
   Undo2,
@@ -22,6 +24,7 @@ import {
   Scaling,
   Square,
   Settings,
+  Sliders,
   ChevronDown,
   Grid,
   Layers,
@@ -34,20 +37,21 @@ import {
   Wind,
   Droplets,
   Zap,
-  Brush,
-  Mountain,
   Code2,
   Film,
   DoorOpen,
   BoxSelect,
   LayoutTemplate,
-  Boxes,
-  Network,
   Plus,
   Target,
+  Cpu,
 } from 'lucide-react';
 import { useStore as useZustandStore } from 'zustand';
-import { useStore } from '../store/useStore';
+import { listBackups, type Backup } from '../store/project/storage';
+import { useStore, switchProject } from '../store/useStore';
+import { toast } from '../store/useToastStore';
+import { usePerformanceMetrics } from '../hooks/usePerformanceMetrics';
+import { detectHardwareProfile, getEffectiveScaleFactor } from '../utils/hardwareTierDetector';
 
 function TopBar() {
   const {
@@ -57,72 +61,65 @@ function TopBar() {
     selectedIds,
     snapGrid,
     toggleSnapGrid,
-    startNewScene,
     saveProject,
     saveProjectAs,
-    loadProject,
-    setProjectName,
     isPlaying,
     togglePlay,
     stopPlay,
     isPaused,
     togglePause,
-    showGrid,
-    toggleGrid,
     snapValue,
     setSnapValue,
     rotationSnapAngle,
     setRotationSnapAngle,
-    wireframeMode,
-    toggleWireframeMode,
-    showPhysicsDebug,
-    togglePhysicsDebug,
-    spatialPartitioningEnabled,
-    spatialStructureType,
-    setSpatialStructureType,
-    frustumCullingEnabled,
-    toggleFrustumCulling,
-    showSpatialDebug,
-    toggleSpatialDebug,
-    activeTool,
-    setActiveTool,
     undo,
     redo,
-    snapSelectedToGround,
     addScript,
     objects,
     workspaceMode,
     setWorkspaceMode,
-    assistantPanelVisible,
-    toggleAssistantPanel,
   } = useStore();
 
   const { pastStates, futureStates } = useZustandStore(useStore.temporal);
 
   const [isProjectMenuOpen, setIsProjectMenuOpen] = React.useState(false);
+  const [backups, setBackups] = React.useState<Backup[]>([]);
+  React.useEffect(() => {
+    if (!isProjectMenuOpen) return;
+    let active = true;
+    listBackups().then(entries => { if (active) setBackups(entries); })
+      .catch(() => { if (active) toast.error('Could not read recovery history'); });
+    return () => { active = false; setBackups([]); };
+  }, [isProjectMenuOpen]);
   const [isInsertMenuOpen, setIsInsertMenuOpen] = React.useState(false);
   const [isEffectsMenuOpen, setIsEffectsMenuOpen] = React.useState(false);
   const [isSnapMenuOpen, setIsSnapMenuOpen] = React.useState(false);
   const [isRotSnapMenuOpen, setIsRotSnapMenuOpen] = React.useState(false);
 
+  const menuOpen = isProjectMenuOpen || isInsertMenuOpen || isEffectsMenuOpen || isSnapMenuOpen || isRotSnapMenuOpen;
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    return registerShortcutContext('menu', event => {
+      if (event.key !== 'Escape') return;
+      setIsProjectMenuOpen(false);
+      setIsInsertMenuOpen(false);
+      setIsEffectsMenuOpen(false);
+      setIsSnapMenuOpen(false);
+      setIsRotSnapMenuOpen(false);
+    });
+  }, [menuOpen]);
+
   // Accordion toggle states for Insert menu
   const [isPrimitivesExpanded, setIsPrimitivesExpanded] = React.useState(true);
-  const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState(true);
+  const [isAdvancedExpanded, setIsAdvancedExpanded] = React.useState(false);
   const [isUtilitiesExpanded, setIsUtilitiesExpanded] = React.useState(false);
 
   const handleLoad = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const fileName = file.name.replace(/\.(stellar|json)$/i, '');
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      const content = event.target?.result as string;
-      if (content) {
-        loadProject(content);
-        setProjectName(fileName);
-      }
-    };
-    reader.readAsText(file);
+    void file.text().then(content => switchProject(content, fileName))
+      .catch(error => toast.error('Could not read project', String(error)));
     e.target.value = '';
   };
 
@@ -138,18 +135,15 @@ function TopBar() {
     <header
       role="toolbar"
       aria-label="Top Toolbar"
-      className="h-13 bg-[#111318] border-b border-zinc-800/80 flex items-center px-3.5 justify-between z-50 select-none backdrop-blur-md shadow-xs text-xs"
+      className="min-h-12 py-1.5 gap-1.5 flex-wrap shrink-0 bg-[#111318] border-b border-zinc-800/80 flex items-center px-2 justify-between z-[70] select-none backdrop-blur-md shadow-xs text-xs"
     >
       {/* LEFT SECTION: Brand, File Menu, History, and Workspace Modes */}
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-1.5">
         {/* Brand / Version Badge */}
-        <div className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-zinc-900/90 border border-zinc-800/80 shadow-xs">
-          <div className="w-2 h-2 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+        <div className="hidden min-[1180px]:flex items-center gap-2 px-2 py-1">
+          <div className="w-2 h-2 rounded-full bg-teal-400 shadow-[0_0_8px_#2dd4bf88]" />
           <span className="font-extrabold text-[11px] tracking-wider text-white font-mono uppercase">
-            STELLAR <span className="text-blue-400">ENGINE</span>
-          </span>
-          <span className="px-1.5 py-0.2 text-[9px] font-bold tracking-wider bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded font-mono">
-            v4.2
+            STELLAR <span className="text-teal-400">ENGINE</span>
           </span>
         </div>
 
@@ -179,13 +173,31 @@ function TopBar() {
                 <div className="absolute top-full left-0 mt-2 w-48 bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150">
                   <button
                     onClick={() => {
-                      startNewScene();
+                      void switchProject();
                       setIsProjectMenuOpen(false);
                     }}
                     className="w-full text-left px-3 py-1.5 hover:bg-zinc-900/90 flex items-center gap-2.5 transition-colors text-zinc-200 hover:text-white text-xs font-medium cursor-pointer"
                   >
-                    <FilePlus size={14} className="text-zinc-400" /> New Scene
+                    <FilePlus size={14} className="text-zinc-400" /> New Project
                   </button>
+                  <button
+                    onClick={() => { void switchProject(undefined, undefined, true); setIsProjectMenuOpen(false); }}
+                    className="w-full text-left px-3 py-1.5 hover:bg-zinc-900 flex items-center gap-2 text-zinc-200 text-xs"
+                  >
+                    <Undo2 size={14} /> Restore Previous Project
+                  </button>
+                  {backups.length > 1 && (
+                    <details className="text-xs text-zinc-300">
+                      <summary className="cursor-pointer px-3 py-1.5 hover:bg-zinc-900">Recovery history</summary>
+                      {backups.map(entry => (
+                        <button key={entry.id} className="block w-full px-4 py-1.5 text-left hover:bg-zinc-900"
+                          onClick={() => { void switchProject(undefined, undefined, entry.id); setIsProjectMenuOpen(false); }}>
+                          <span className="block truncate" title={entry.name}>{entry.name}</span>
+                          <span className="text-[10px] text-zinc-400">{entry.writtenAt ? new Date(entry.writtenAt).toLocaleString() : 'Earlier backup'}</span>
+                        </button>
+                      ))}
+                    </details>
+                  )}
                   <button
                     onClick={() => {
                       saveProject();
@@ -260,14 +272,15 @@ function TopBar() {
           </button>
         </div>
 
+        <EditorMenus />
+
         {/* Editor Modes Segmented Button Group */}
         <div className="flex items-center bg-zinc-900/80 p-0.5 border border-zinc-800/80 rounded-lg shadow-xs gap-0.5">
-          {[
-            { id: 'level', label: 'LEVEL DESIGN', icon: Grid },
-            { id: 'script', label: 'SCRIPTING', icon: Code2 },
-            { id: 'animation', label: 'ANIMATION', icon: Film },
-            { id: 'logic', label: 'GAMEPLAY & QUESTS', icon: Target },
-          ].map((mode) => {
+          {([
+            { id: 'level', label: 'Build', icon: Grid },
+            { id: 'animation', label: 'Animate', icon: Film },
+            { id: 'logic', label: 'Gameplay', icon: Target },
+          ] as const).map((mode) => {
             const isActive = workspaceMode === mode.id;
             const Icon = mode.icon;
 
@@ -282,9 +295,11 @@ function TopBar() {
             return (
               <button
                 key={mode.id}
-                onClick={() => setWorkspaceMode(mode.id as any)}
+                aria-label={mode.label}
+                aria-pressed={isActive}
+                onClick={() => setWorkspaceMode(mode.id)}
                 disabled={isDisabled}
-                className={`flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold tracking-wider rounded-md transition-all duration-150 cursor-pointer ${
+                className={`flex items-center gap-1.5 px-2 py-1 text-[10px] font-bold tracking-wider rounded-md transition-all duration-150 cursor-pointer ${
                   isActive
                     ? 'bg-blue-600 text-white shadow-[0_0_12px_rgba(59,130,246,0.35)] border border-blue-400/40'
                     : 'text-zinc-300 hover:text-white hover:bg-zinc-800/60 border border-transparent disabled:opacity-25 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-zinc-500'
@@ -292,7 +307,7 @@ function TopBar() {
                 title={title}
               >
                 <Icon size={12} className={isActive ? 'text-white' : 'text-zinc-400'} />
-                <span className="hidden xl:inline">{mode.label}</span>
+                <span className="hidden min-[1280px]:inline">{mode.label}</span>
               </button>
             );
           })}
@@ -326,7 +341,7 @@ function TopBar() {
             {isInsertMenuOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setIsInsertMenuOpen(false)} />
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-60 rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-100 max-h-[85vh] flex flex-col gap-1">
+                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-60 rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-100 max-h-[85vh] overflow-y-auto flex flex-col gap-1">
                   {/* Category 1: 3D Primitives */}
                   <div>
                     <button
@@ -723,7 +738,7 @@ function TopBar() {
             {isEffectsMenuOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setIsEffectsMenuOpen(false)} />
-                <div className="absolute top-full left-1/2 -translate-x-1/2 mt-2 w-54 rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-100 flex flex-col gap-1">
+                <div className="absolute top-full right-0 min-[1024px]:right-auto min-[1024px]:left-1/2 min-[1024px]:-translate-x-1/2 mt-2 w-54 max-h-[85vh] overflow-y-auto rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 shadow-2xl p-1.5 z-50 animate-in fade-in slide-in-from-top-1 duration-100 flex flex-col gap-1">
                   <div className="px-2.5 py-1 text-[9px] font-bold tracking-wider text-zinc-400 uppercase">
                     Particle Emitters
                   </div>
@@ -834,7 +849,7 @@ function TopBar() {
                 ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
                 : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
             }`}
-            title="Select (Q)"
+            title="Select (1)"
           >
             <MousePointer size={13} />
           </button>
@@ -845,7 +860,7 @@ function TopBar() {
                 ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
                 : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
             }`}
-            title="Translate (W)"
+            title="Translate (2)"
           >
             <Move size={13} />
           </button>
@@ -856,7 +871,7 @@ function TopBar() {
                 ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
                 : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
             }`}
-            title="Rotate (E)"
+            title="Rotate (3)"
           >
             <RotateCcw size={13} />
           </button>
@@ -867,74 +882,20 @@ function TopBar() {
                 ? 'bg-blue-600/20 text-blue-400 border border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
                 : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
             }`}
-            title="Scale (R)"
+            title="Scale (4)"
           >
             <Scaling size={13} />
           </button>
         </div>
 
-        {/* Viewport Toggles & Snapping Group */}
+        {/* Snapping */}
         <div className="flex items-center bg-zinc-900/80 border border-zinc-800/80 rounded-lg p-0.5 shadow-xs">
-          <button
-            onClick={toggleWireframeMode}
-            className={`p-1.5 transition-colors cursor-pointer rounded-md ${
-              wireframeMode ? 'text-blue-400 bg-blue-500/10' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
-            }`}
-            title="Toggle Wireframe Mode (Shift+H)"
-          >
-            <Layers size={13} />
-          </button>
-
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-
-          <button
-            onClick={togglePhysicsDebug}
-            className={`p-1.5 transition-all duration-150 cursor-pointer rounded-md border ${
-              showPhysicsDebug
-                ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40 shadow-[0_0_10px_rgba(16,185,129,0.25)]'
-                : 'text-zinc-400 hover:text-zinc-100 border-transparent hover:bg-zinc-800/60'
-            }`}
-            title={showPhysicsDebug ? 'Hide Physics Colliders & Hitboxes' : 'Show Physics Colliders & Hitboxes'}
-            aria-pressed={showPhysicsDebug}
-          >
-            <Boxes size={13} className={showPhysicsDebug ? 'text-emerald-400 animate-pulse' : ''} />
-          </button>
-
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-
-          <button
-            onClick={toggleSpatialDebug}
-            className={`p-1.5 transition-all duration-150 cursor-pointer rounded-md border ${
-              showSpatialDebug
-                ? 'bg-amber-500/20 text-amber-400 border-amber-500/40 shadow-[0_0_10px_rgba(245,158,11,0.25)]'
-                : 'text-zinc-400 hover:text-zinc-100 border-transparent hover:bg-zinc-800/60'
-            }`}
-            title={showSpatialDebug ? 'Hide Spatial Partitioning Wireframe' : 'Show Spatial Partitioning Wireframe'}
-            aria-pressed={showSpatialDebug}
-          >
-            <Network size={13} className={showSpatialDebug ? 'text-amber-400 animate-pulse' : ''} />
-          </button>
-
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-
-          <button
-            onClick={toggleGrid}
-            className={`p-1.5 transition-colors cursor-pointer rounded-md ${
-              showGrid ? 'text-blue-400 bg-blue-500/10' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
-            }`}
-            title="Toggle Scene Grid View"
-          >
-            <Grid size={13} />
-          </button>
-
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-
           <button
             onClick={toggleSnapGrid}
             className={`p-1.5 transition-colors cursor-pointer rounded-md ${
               snapGrid ? 'text-blue-400 bg-blue-500/10' : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60'
             }`}
-            title="Toggle Snap Increment"
+            title="Toggle Snap Increment" aria-pressed={snapGrid}
           >
             <Magnet size={13} />
           </button>
@@ -946,7 +907,7 @@ function TopBar() {
               className="flex items-center gap-0.5 px-1.5 py-1 text-[10px] font-mono font-bold text-zinc-200 hover:text-white hover:bg-zinc-800/70 rounded-md transition-colors cursor-pointer"
               title="Position Snap Grid"
             >
-              <span>{snapGrid ? `${snapValue.toFixed(1)}u` : 'Off'}</span>
+              <span>{snapGrid ? snapValue.toFixed(1) + 'u' : 'Off'}</span>
               <ChevronDown size={10} className="text-zinc-500" />
             </button>
 
@@ -992,7 +953,7 @@ function TopBar() {
               className="flex items-center gap-0.5 px-1.5 py-1 text-[10px] font-mono font-bold text-zinc-200 hover:text-white hover:bg-zinc-800/70 rounded-md transition-colors cursor-pointer"
               title="Rotation Snap Angle"
             >
-              <span>{snapGrid ? `${rotationSnapAngle}°` : 'Off'}</span>
+              <span className={snapGrid ? '' : 'text-zinc-500'}>{rotationSnapAngle}°</span>
               <ChevronDown size={10} className="text-zinc-500" />
             </button>
 
@@ -1030,89 +991,19 @@ function TopBar() {
               </>
             )}
           </div>
-
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-
-          {/* Snap to Ground */}
-          <button
-            onClick={snapSelectedToGround}
-            className="p-1.5 transition-colors cursor-pointer rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 disabled:opacity-25 disabled:cursor-not-allowed"
-            title="Snap Selected to Ground Plane"
-            disabled={selectedIds.length === 0}
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M5 8V5c0-1.7 1.3-3 3-3h8c1.7 0 3 1.3 3 3v3m-4 0V5c0-.6-.4-1-1-1H10c-.6 0-1 .4-1 1v3" />
-              <path d="M12 10v7M9 14.5l3 3 3-3" />
-              <line x1="3" y1="21" x2="21" y2="21" />
-            </svg>
-          </button>
         </div>
-
-        {/* Sculpt / Foliage Painting Tools Group */}
-        <div className="flex items-center bg-zinc-900/80 border border-zinc-800/80 rounded-lg p-0.5 shadow-xs">
-          <button
-            onClick={() => setActiveTool(activeTool === 'foliage' ? 'select' : 'foliage')}
-            disabled={isPlaying}
-            className={`p-1.5 transition-all duration-150 rounded-md cursor-pointer ${
-              isPlaying
-                ? 'opacity-20 cursor-not-allowed text-zinc-600'
-                : activeTool === 'foliage'
-                  ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.2)]'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
-            }`}
-            title="Foliage Painter (P)"
-          >
-            <Brush size={13} />
-          </button>
-          <div className="h-4 w-px bg-zinc-800 mx-0.5" />
-          <button
-            onClick={() => setActiveTool(activeTool === 'TerrainBrush' ? 'select' : 'TerrainBrush')}
-            disabled={isPlaying}
-            className={`p-1.5 transition-all duration-150 rounded-md cursor-pointer ${
-              isPlaying
-                ? 'opacity-20 cursor-not-allowed text-zinc-600'
-                : activeTool === 'TerrainBrush'
-                  ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
-                  : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/60 border border-transparent'
-            }`}
-            title="Terrain Sculpt Brush (T)"
-          >
-            <Mountain size={13} />
-          </button>
-        </div>
-
-        {/* AI Assistant Toggle */}
-        <button
-          onClick={toggleAssistantPanel}
-          className={`p-1.5 transition-all duration-150 rounded-lg cursor-pointer border ${
-            assistantPanelVisible
-              ? 'bg-indigo-600/20 text-indigo-400 border-indigo-500/30 shadow-[0_0_12px_rgba(99,102,241,0.25)]'
-              : 'bg-zinc-900/80 text-zinc-400 border-zinc-800/80 hover:bg-zinc-800/80 hover:text-indigo-400 hover:border-zinc-700'
-          }`}
-          title="AI Assistant"
-        >
-          <Sparkles size={14} />
-        </button>
-
-        {/* Engine Preferences & Rendering Settings */}
-        <button
-          onClick={() => useStore.getState().setPreferencesModalOpen(true)}
-          className="p-1.5 transition-all duration-150 rounded-lg cursor-pointer border bg-zinc-900/80 text-zinc-400 border-zinc-800/80 hover:bg-zinc-800/80 hover:text-white hover:border-zinc-700"
-          title="Engine Preferences & Rendering Quality"
-        >
-          <Settings size={14} />
-        </button>
 
         {/* Physics Simulator Playback Controls with Vibrant Accent Highlight */}
         <div className="flex items-center">
           {!isPlaying ? (
             <button
               onClick={togglePlay}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer bg-blue-600 hover:bg-blue-500 text-white shadow-[0_0_15px_rgba(59,130,246,0.35)] border border-blue-400/40 hover:shadow-[0_0_20px_rgba(59,130,246,0.55)] active:scale-95"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all duration-200 cursor-pointer bg-teal-400 hover:bg-teal-300 text-zinc-950 border border-teal-300/50 active:scale-95"
+              aria-label="Simulate"
               title="Start Physics & Logic Simulation"
             >
-              <Zap size={13} className="fill-current text-white" />
-              <span className="tracking-wider">SIMULATE</span>
+              <Play size={13} className="fill-current" />
+              <span className="tracking-wider max-[1099px]:hidden">SIMULATE</span>
             </button>
           ) : (
             <div className="flex items-center bg-zinc-900/90 border border-emerald-500/40 rounded-lg p-0.5 shadow-[0_0_15px_rgba(16,185,129,0.2)]">
@@ -1166,11 +1057,52 @@ function EnginePreferencesModal() {
   const frustumCullingEnabled = useStore((s) => s.frustumCullingEnabled);
   const toggleFrustumCulling = useStore((s) => s.toggleFrustumCulling);
 
+  const [isFineTuneOpen, setIsFineTuneOpen] = React.useState(prefs.graphicsQuality === 'custom');
+  const metrics = usePerformanceMetrics(isPreferencesModalOpen);
+  const hardwareProfile = React.useMemo(() => detectHardwareProfile(), []);
+
   if (!isPreferencesModalOpen) return null;
+
+  const currentQuality = prefs.graphicsQuality ?? 'balanced';
+
+  const selectPreset = (preset: 'performance' | 'balanced' | 'cinematic' | 'custom') => {
+    if (preset === 'performance') {
+      updatePrefs({
+        graphicsQuality: 'performance',
+        renderScale: 0.75,
+        shadowQuality: 'low',
+        godRaysEnabled: false,
+      });
+    } else if (preset === 'balanced') {
+      updatePrefs({
+        graphicsQuality: 'balanced',
+        renderScale: 1.0,
+        shadowQuality: 'medium',
+        godRaysEnabled: true,
+      });
+    } else if (preset === 'cinematic') {
+      updatePrefs({
+        graphicsQuality: 'cinematic',
+        renderScale: 1.25,
+        shadowQuality: 'high',
+        godRaysEnabled: true,
+      });
+    } else if (preset === 'custom') {
+      updatePrefs({ graphicsQuality: 'custom' });
+      setIsFineTuneOpen(true);
+    }
+  };
+
+  const presetDescriptions: Record<string, string> = {
+    performance: '⚡ Max framerate: 0.75x render scale, fast 1K shadows, sun shafts off.',
+    balanced: '🌤️ Optimal balance: 1.0x native viewport, 2K shadows, ambient god rays.',
+    cinematic: '🎨 High fidelity: 1.25x crisp supersampling, 4K sharp shadows, volumetric rays.',
+    custom: '⚙️ User-defined fine-tuning with custom resolution, shadow, and ray settings.',
+  };
 
   const modalContent = (
     <div className="fixed inset-0 bg-black/75 backdrop-blur-md z-[99999] flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-200 select-none">
-      <div className="bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 w-full max-w-md max-h-[85vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col my-auto transform scale-100 animate-in zoom-in-95 duration-200">
+      <div className="bg-zinc-950/95 backdrop-blur-xl border border-zinc-800 w-full max-w-md max-h-[88vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col min-h-0 my-auto transform scale-100 animate-in zoom-in-95 duration-200">
         {/* Modal Header */}
         <div className="px-5 py-3.5 border-b border-zinc-800 flex items-center justify-between bg-zinc-900/50 shrink-0">
           <div className="flex items-center gap-2">
@@ -1186,135 +1118,410 @@ function EnginePreferencesModal() {
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 flex flex-col gap-4 text-xs font-mono overflow-y-auto flex-1 text-zinc-300">
-          <div className="text-[11px] text-zinc-400 leading-relaxed bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
-            ⚙️ Hardware and rendering settings are saved locally to your device/GPU. World parameters (time of day, weather, sky) remain saved inside project level files.
+        <div className="p-5 flex flex-col gap-4 text-xs font-mono overflow-y-auto flex-1 min-h-0 text-zinc-300 custom-scrollbar-thin">
+          {/* Hardware notice banner */}
+          <div className="text-[11px] text-zinc-400 leading-relaxed bg-zinc-900/40 p-2.5 rounded-lg border border-zinc-800/80 flex items-center gap-2">
+            <span className="text-sm shrink-0">⚙️</span>
+            <span>Settings are saved locally to this device/GPU. World parameters remain in scene files.</span>
           </div>
 
-          {/* Master Quality Tier Dropdown */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-zinc-200 font-semibold flex items-center justify-between">
-              <span>Rendering Quality Tier</span>
-              <span className="text-[10px] text-blue-400 font-bold uppercase">{prefs.graphicsQuality}</span>
-            </label>
-            <select
-              className="bg-zinc-900 border border-zinc-800 text-white px-3 py-2 rounded-lg font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
-              value={prefs.graphicsQuality}
-              onChange={(e) => updatePrefs({ graphicsQuality: e.target.value as any })}
-            >
-              <option value="performance">⚡ Performance Mode (1-Octave Noise, Locked 60+ FPS)</option>
-              <option value="balanced">🌤️ Balanced Mode (2-Octave Noise, 64 Plane Segments)</option>
-              <option value="cinematic">🎨 Cinematic Mode (4-Octave Noise, 128 Plane Segments)</option>
-              <option value="ultra">🎬 Ultra Mode (6-Octave HD Noise, 256 Plane Segments)</option>
-            </select>
-          </div>
-
-          {/* Viewport Render Scale / Resolution */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-zinc-200 font-semibold flex items-center justify-between">
-              <span>Viewport Render Scale / Resolution</span>
-              <span className="text-[10px] text-blue-400 font-bold uppercase">{prefs.renderScale ?? 1.0}x</span>
-            </label>
-            <select
-              className="bg-zinc-900 border border-zinc-800 text-white px-3 py-2 rounded-lg font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
-              value={prefs.renderScale ?? 1.0}
-              onChange={(e) => updatePrefs({ renderScale: parseFloat(e.target.value) as any })}
-            >
-              <option value="0.75">⚡ Low (0.75x Resolution) - Max Performance</option>
-              <option value="1">🌤️ Native (1.0x Resolution) - Standard Viewport</option>
-              <option value="1.25">🎨 High (1.25x Resolution) - Crisp View</option>
-              <option value="1.5">🎬 Ultra (1.5x Resolution) - Supersampling</option>
-            </select>
-          </div>
-
-          {/* Spatial Partitioning & Frustum Culling Acceleration */}
-          <div className="flex flex-col gap-2 bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
+          {/* Master Quality Tier Segmented Bar */}
+          <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <div className="flex flex-col">
-                <span className="text-white font-medium">Frustum Culling & Spatial Acceleration</span>
-                <span className="text-[10px] text-zinc-400">Hierarchical culling of off-screen objects</span>
+              <span className="text-zinc-200 font-semibold text-xs tracking-wider uppercase">Quality Preset</span>
+              <span className="text-[11px] text-blue-400 font-bold uppercase tracking-wider">
+                {currentQuality}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5 p-1 bg-zinc-900/90 rounded-xl border border-zinc-800">
+              <button
+                type="button"
+                onClick={() => selectPreset('performance')}
+                className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  currentQuality === 'performance'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 font-bold'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70'
+                }`}
+              >
+                <span className="text-xs mb-0.5">⚡</span>
+                <span className="truncate">Speed</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => selectPreset('balanced')}
+                className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  currentQuality === 'balanced'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 font-bold'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70'
+                }`}
+              >
+                <span className="text-xs mb-0.5">🌤️</span>
+                <span className="truncate">Balanced</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => selectPreset('cinematic')}
+                className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  currentQuality === 'cinematic' || currentQuality === 'ultra'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 font-bold'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70'
+                }`}
+              >
+                <span className="text-xs mb-0.5">🎨</span>
+                <span className="truncate">Cinematic</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => selectPreset('custom')}
+                className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  currentQuality === 'custom'
+                    ? 'bg-blue-600 text-white shadow-md shadow-blue-500/25 font-bold'
+                    : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/70'
+                }`}
+              >
+                <span className="text-xs mb-0.5">⚙️</span>
+                <span className="truncate">Custom</span>
+              </button>
+            </div>
+
+            {/* Micro description of active preset */}
+            <div className="text-[11px] text-zinc-400 bg-zinc-900/50 px-3 py-1.5 rounded-lg border border-zinc-800/60 leading-relaxed">
+              {presetDescriptions[currentQuality] ?? presetDescriptions.balanced}
+            </div>
+          </div>
+
+          {/* Collapsible Fine-Tune Graphics Drawer */}
+          <div className="border border-zinc-800 rounded-xl overflow-hidden bg-zinc-900/30 flex flex-col shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsFineTuneOpen(!isFineTuneOpen)}
+              className="w-full px-3.5 py-2.5 flex items-center justify-between text-left hover:bg-zinc-900/60 transition-colors cursor-pointer shrink-0"
+            >
+              <div className="flex items-center gap-2">
+                <Sliders size={13} className="text-blue-400" />
+                <span className="text-white font-semibold text-xs">Fine-Tune Graphics</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] text-zinc-400 bg-zinc-800/80 px-2 py-0.5 rounded font-mono">
+                  {prefs.aiUpscalingEnabled ? 'Scaled' : `${prefs.renderScale ?? 1.0}x`} • {prefs.shadowQuality?.toUpperCase() || 'MED'}
+                </span>
+                <ChevronDown
+                  size={14}
+                  className={`text-zinc-400 transition-transform duration-200 ${
+                    isFineTuneOpen ? 'rotate-180 text-white' : ''
+                  }`}
+                />
+              </div>
+            </button>
+
+            {isFineTuneOpen && (
+              <div className="p-3.5 border-t border-zinc-800/80 flex flex-col gap-3.5 bg-zinc-950/40 animate-in fade-in duration-150 max-h-[380px] sm:max-h-[440px] overflow-y-auto overscroll-contain custom-scrollbar-thin pr-2">
+                {/* Render scaling and sharpening */}
+                <div className="flex flex-col gap-2.5 bg-zinc-900/70 p-3 rounded-xl border border-zinc-800/80">
+                  <div className="flex items-center justify-between">
+                    <div className="flex flex-col pr-2">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-white font-semibold text-xs">Render Scaling & Sharpening</span>
+                        <span className="text-[9px] bg-indigo-500/20 text-indigo-300 border border-indigo-500/40 px-1.5 py-0.2 rounded font-mono font-bold tracking-wider">
+                          Spatial
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-zinc-400 mt-0.5 leading-snug">
+                        Render at lower resolution and sharpen edges. Fine detail may soften.
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={Boolean(prefs.aiUpscalingEnabled)}
+                      onChange={(e) =>
+                        updatePrefs({
+                          aiUpscalingEnabled: e.target.checked,
+                          graphicsQuality: 'custom',
+                        })
+                      }
+                      className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-indigo-500 accent-indigo-500 cursor-pointer shrink-0"
+                    />
+                  </div>
+
+                  {prefs.aiUpscalingEnabled && (
+                    <div className="flex flex-col gap-2.5 pt-2.5 border-t border-zinc-800/60 animate-in fade-in duration-150">
+                      {/* Detected Hardware Profile Badge */}
+                      <div className="flex items-center justify-between bg-zinc-950/70 px-2.5 py-1.5 rounded-lg border border-zinc-800/70 text-[10.5px]">
+                        <div className="flex items-center gap-1.5 text-zinc-300 truncate max-w-[210px]">
+                          <Cpu size={12} className="text-indigo-400 shrink-0" />
+                          <span className="truncate font-mono">{hardwareProfile.gpuName}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0 font-mono text-[10px]">
+                          <span className="text-zinc-500">Tier:</span>
+                          <span
+                            className={`font-bold ${
+                              hardwareProfile.tier === 'high'
+                                ? 'text-emerald-400'
+                                : hardwareProfile.tier === 'medium'
+                                ? 'text-amber-400'
+                                : 'text-sky-400'
+                            }`}
+                          >
+                            {hardwareProfile.tier.toUpperCase()}
+                          </span>
+                          <span className="text-emerald-400 font-semibold bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
+                            {Math.round(getEffectiveScaleFactor(prefs.aiUpscalingMode || 'auto', hardwareProfile) * 100)}% scale
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Upscaling Mode Selector */}
+                      <div className="flex flex-col gap-1.5">
+                        <label className="text-zinc-300 font-medium text-[11px] flex items-center justify-between">
+                          <span>Render Scale Mode</span>
+                          <span className="text-[10px] text-indigo-400 font-mono font-bold uppercase">
+                            {prefs.aiUpscalingMode || 'auto'}
+                          </span>
+                        </label>
+                        <div className="grid grid-cols-4 gap-1">
+                          {[
+                            { id: 'auto', label: 'Auto', desc: 'Hardware Tuned' },
+                            { id: 'quality', label: 'Quality', desc: '0.85x Buffer' },
+                            { id: 'balanced', label: 'Balanced', desc: '0.75x Buffer' },
+                            { id: 'performance', label: 'Speed', desc: '0.67x Buffer' },
+                          ].map((mode) => {
+                            const isSelected = (prefs.aiUpscalingMode || 'auto') === mode.id;
+                            return (
+                              <button
+                                key={mode.id}
+                                aria-pressed={isSelected}
+                                type="button"
+                                onClick={() =>
+                                  updatePrefs({
+                                    aiUpscalingMode: mode.id as any,
+                                    graphicsQuality: 'custom',
+                                  })
+                                }
+                                className={`px-2 py-1.5 rounded-lg border text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
+                                  isSelected
+                                    ? 'bg-indigo-600/30 border-indigo-500/80 text-white shadow-sm'
+                                    : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
+                                }`}
+                              >
+                                <span className="text-[11px] font-bold leading-none">{mode.label}</span>
+                                <span className="text-[9px] opacity-70 font-mono mt-0.5 leading-none">{mode.desc}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      {/* Contrast-Adaptive Sharpening Slider */}
+                      <div className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between text-[11px]">
+                          <span className="text-zinc-300 font-medium">Sharpness</span>
+                          <span className="text-zinc-400 font-mono text-[10px]">
+                            {Math.round((prefs.aiUpscalingSharpness ?? 0.65) * 100)}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={prefs.aiUpscalingSharpness ?? 0.65}
+                          onChange={(e) =>
+                            updatePrefs({
+                              aiUpscalingSharpness: parseFloat(e.target.value),
+                              graphicsQuality: 'custom',
+                            })
+                          }
+                          className="w-full accent-indigo-500 cursor-pointer h-1.5 bg-zinc-800 rounded-lg appearance-none"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Viewport Render Scale / Resolution */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-zinc-200 font-semibold flex items-center justify-between text-xs">
+                    <span>Viewport Render Scale</span>
+                    <span className="text-[10px] text-blue-400 font-bold">{prefs.renderScale ?? 1.0}x</span>
+                  </label>
+                  <select
+                    className="bg-zinc-900 border border-zinc-800 text-white px-2.5 py-1.5 rounded-lg font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
+                    value={prefs.renderScale ?? 1.0}
+                    onChange={(e) =>
+                      updatePrefs({
+                        renderScale: parseFloat(e.target.value) as any,
+                        graphicsQuality: 'custom',
+                      })
+                    }
+                  >
+                    <option value="0.75">⚡ Low (0.75x Resolution) - Max Performance</option>
+                    <option value="1">🌤️ Native (1.0x Resolution) - Standard Viewport</option>
+                    <option value="1.25">🎨 High (1.25x Resolution) - Crisp Detail</option>
+                    <option value="1.5">🎬 Ultra (1.5x Resolution) - Supersampling</option>
+                  </select>
+                </div>
+
+                {/* Shadow Map Resolution */}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-zinc-200 font-semibold text-xs flex items-center justify-between">
+                    <span>Shadow Map Resolution</span>
+                    <span className="text-[10px] text-blue-400 font-bold uppercase">{prefs.shadowQuality}</span>
+                  </label>
+                  <select
+                    className="bg-zinc-900 border border-zinc-800 text-white px-2.5 py-1.5 rounded-lg font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
+                    value={prefs.shadowQuality}
+                    onChange={(e) =>
+                      updatePrefs({
+                        shadowQuality: e.target.value as any,
+                        graphicsQuality: 'custom',
+                      })
+                    }
+                  >
+                    <option value="low">Low (1024x1024 Shadow Maps)</option>
+                    <option value="medium">Medium (2048x2048 Shadow Maps)</option>
+                    <option value="high">High (4096x4096 Shadow Maps)</option>
+                    <option value="ultra">Ultra (8192x8192 Cascaded Shadows)</option>
+                  </select>
+                </div>
+
+                {/* Sun Shafts Toggle */}
+                <div className="flex items-center justify-between bg-zinc-900/60 p-2.5 rounded-lg border border-zinc-800/80">
+                  <div className="flex flex-col">
+                    <span className="text-white font-medium text-xs">Screen-Space Sun Shafts</span>
+                    <span className="text-[10px] text-zinc-400">Atmospheric god rays through clouds</span>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={prefs.godRaysEnabled}
+                    onChange={(e) =>
+                      updatePrefs({
+                        godRaysEnabled: e.target.checked,
+                        graphicsQuality: 'custom',
+                      })
+                    }
+                    className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer shrink-0 ml-2"
+                  />
+                </div>
+
+                {/* Spatial Partitioning Algorithm Override (Power Users) */}
+                <div className="flex items-center justify-between pt-2 border-t border-zinc-800/60">
+                  <div className="flex flex-col">
+                    <span className="text-white font-medium text-xs">Spatial Structure Override</span>
+                    <span className="text-[10px] text-zinc-400">Underlying hierarchical partitioning tree</span>
+                  </div>
+                  <select
+                    className="bg-zinc-900 border border-zinc-800 text-white px-2 py-1 rounded font-mono text-[11px] focus:border-blue-500 outline-none cursor-pointer"
+                    value={spatialStructureType}
+                    onChange={(e) => setSpatialStructureType(e.target.value as 'octree' | 'bvh')}
+                  >
+                    <option value="octree">🌳 Loose Octree (Dynamic)</option>
+                    <option value="bvh">📦 Binary BVH (Centroid)</option>
+                  </select>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Smart Scene Culling & Spatial Acceleration (Automated) */}
+          <div className="flex items-center justify-between bg-zinc-900/50 p-3 rounded-xl border border-zinc-800 hover:border-zinc-700/80 transition-colors">
+            <div className="flex flex-col pr-3">
+              <div className="flex items-center gap-2">
+                <span className="text-white font-semibold text-xs">Smart Scene Culling</span>
+                <span className="text-[9px] bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-1.5 py-0.2 rounded font-mono font-bold tracking-wide">
+                  AUTO
+                </span>
+              </div>
+              <span className="text-[11px] text-zinc-400 mt-0.5 leading-snug">
+                Automatically culls off-screen meshes to maximize viewport framerate
+              </span>
+            </div>
+            <input
+              type="checkbox"
+              checked={frustumCullingEnabled && spatialPartitioningEnabled}
+              onChange={toggleFrustumCulling}
+              className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer shrink-0"
+            />
+          </div>
+
+          {/* System & Workflow Section */}
+          <div className="flex flex-col gap-2 pt-1 border-t border-zinc-800/80">
+            <span className="text-[10px] font-bold text-zinc-400 tracking-wider uppercase">System & Diagnostics</span>
+
+            {/* Top-Left Performance HUD Toggle */}
+            <div className="flex items-center justify-between bg-zinc-900/50 p-2.5 rounded-xl border border-zinc-800 hover:border-zinc-700/80 transition-colors">
+              <div className="flex flex-col pr-3">
+                <span className="text-white font-medium text-xs">Performance Monitor HUD</span>
+                <span className="text-[10px] text-zinc-400 mt-0.5">Real-time WebGL frame-delta & FPS overlay</span>
               </div>
               <input
                 type="checkbox"
-                checked={frustumCullingEnabled && spatialPartitioningEnabled}
-                onChange={toggleFrustumCulling}
-                className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer"
+                checked={prefs.showFpsCounter}
+                onChange={(e) => updatePrefs({ showFpsCounter: e.target.checked })}
+                className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer shrink-0"
               />
             </div>
 
-            <div className="flex items-center justify-between pt-1 border-t border-zinc-800/60">
-              <span className="text-xs text-zinc-300 font-mono">Acceleration Structure</span>
-              <select
-                className="bg-zinc-900 border border-zinc-800 text-white px-2 py-1 rounded font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
-                value={spatialStructureType}
-                onChange={(e) => setSpatialStructureType(e.target.value as 'octree' | 'bvh')}
-              >
-                <option value="octree">🌳 Loose Octree (Dynamic 8-Octant)</option>
-                <option value="bvh">📦 Binary BVH (Centroid Split)</option>
-              </select>
+            {/* Autosave Recovery Prompt on Startup */}
+            <div className="flex items-center justify-between bg-zinc-900/50 p-2.5 rounded-xl border border-zinc-800 hover:border-zinc-700/80 transition-colors">
+              <div className="flex flex-col pr-3">
+                <span className="text-white font-medium text-xs">Session Recovery Prompt</span>
+                <span className="text-[10px] text-zinc-400 mt-0.5">Prompt to restore autosaved scene on startup</span>
+              </div>
+              <input
+                type="checkbox"
+                checked={prefs.promptSessionRecovery ?? true}
+                onChange={(e) => updatePrefs({ promptSessionRecovery: e.target.checked })}
+                className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer shrink-0"
+              />
             </div>
-          </div>
-
-          {/* Sun Shafts Toggle */}
-          <div className="flex items-center justify-between bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
-            <div className="flex flex-col">
-              <span className="text-white font-medium">Screen-Space Sun Shafts</span>
-              <span className="text-[10px] text-zinc-400">Atmospheric god rays through clouds</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={prefs.godRaysEnabled}
-              onChange={(e) => updatePrefs({ godRaysEnabled: e.target.checked })}
-              className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer"
-            />
-          </div>
-
-          {/* Top-Left Performance HUD Toggle */}
-          <div className="flex items-center justify-between bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
-            <div className="flex flex-col">
-              <span className="text-white font-medium">Top-Left Performance Monitor</span>
-              <span className="text-[10px] text-zinc-400">Real-time WebGL frame-delta HUD</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={prefs.showFpsCounter}
-              onChange={(e) => updatePrefs({ showFpsCounter: e.target.checked })}
-              className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer"
-            />
-          </div>
-
-          {/* Shadow Quality Tier */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-zinc-200 font-semibold">Shadow Map Resolution</label>
-            <select
-              className="bg-zinc-900 border border-zinc-800 text-white px-3 py-2 rounded-lg font-mono text-xs focus:border-blue-500 outline-none cursor-pointer"
-              value={prefs.shadowQuality}
-              onChange={(e) => updatePrefs({ shadowQuality: e.target.value as any })}
-            >
-              <option value="low">Low (1024x1024 Shadow Maps)</option>
-              <option value="medium">Medium (2048x2048 Shadow Maps)</option>
-              <option value="high">High (4096x4096 Shadow Maps)</option>
-              <option value="ultra">Ultra (8192x8192 Cascaded Shadows)</option>
-            </select>
-          </div>
-
-          {/* Autosave Recovery Prompt on Startup */}
-          <div className="flex items-center justify-between bg-zinc-900/60 p-3 rounded-lg border border-zinc-800">
-            <div className="flex flex-col">
-              <span className="text-white font-medium">Session Recovery Prompt</span>
-              <span className="text-[10px] text-zinc-400">Prompt to restore autosaved session on startup</span>
-            </div>
-            <input
-              type="checkbox"
-              checked={prefs.promptSessionRecovery ?? true}
-              onChange={(e) => updatePrefs({ promptSessionRecovery: e.target.checked })}
-              className="w-4 h-4 rounded border-zinc-800 bg-zinc-900 text-blue-500 accent-blue-500 cursor-pointer"
-            />
           </div>
         </div>
 
         {/* Modal Footer */}
-        <div className="px-5 py-3 bg-zinc-900/70 border-t border-zinc-800 flex items-center justify-end shrink-0">
+        <div className="px-5 py-3 bg-zinc-900/70 border-t border-zinc-800 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <span className="text-[11px] text-zinc-400 font-mono">
+              Active: <span className="text-blue-400 font-bold uppercase">{currentQuality}</span>
+            </span>
+
+            <div className="h-3 w-px bg-zinc-800" />
+
+            {/* Contextual FPS Benchmark Pill */}
+            <div
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10.5px] font-mono transition-all select-none ${
+                metrics.status === 'optimal'
+                  ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.12)]'
+                  : metrics.status === 'moderate'
+                  ? 'bg-amber-500/10 text-amber-300 border-amber-500/30 shadow-[0_0_8px_rgba(245,158,11,0.12)]'
+                  : 'bg-rose-500/10 text-rose-300 border-rose-500/30 shadow-[0_0_8px_rgba(244,63,94,0.12)]'
+              }`}
+              title={`Real-time Viewport Benchmark: ${metrics.frameTime}ms frame time (${metrics.fps} FPS) • ~${metrics.gpuLoad}% frame budget`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  metrics.status === 'optimal'
+                    ? 'bg-emerald-400 animate-pulse'
+                    : metrics.status === 'moderate'
+                    ? 'bg-amber-400'
+                    : 'bg-rose-400 animate-ping'
+                }`}
+              />
+              <span className="font-semibold">{metrics.frameTime}ms</span>
+              <span className="opacity-40">•</span>
+              <span className="font-bold">{metrics.fps} FPS</span>
+              {metrics.memoryMB && (
+                <>
+                  <span className="opacity-30">|</span>
+                  <span className="opacity-75 text-[9.5px]">{metrics.memoryMB}MB</span>
+                </>
+              )}
+            </div>
+          </div>
+
           <button
             onClick={() => setPreferencesModalOpen(false)}
             className="bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-1.5 rounded-lg text-xs transition-all shadow-md active:scale-95 cursor-pointer"

@@ -1,4 +1,5 @@
-import React, { useRef, useState, useEffect, useCallback } from 'react';
+import { scriptMode } from '../utils/scriptMode';
+import { useRef, useState, useEffect, useCallback } from 'react';
 import { Save, Clipboard, Copy, Trash2, Code2, Play } from 'lucide-react';
 import Editor, { OnMount } from '@monaco-editor/react';
 import { useStore } from '../store/useStore';
@@ -275,15 +276,15 @@ export default function ScriptEditorView({ assetId }: Props) {
   const codeRef = useRef(initialStoreCode);
   codeRef.current = code;
 
-  // Detect default language (Lua vs JavaScript)
-  const isLuaByDefault = name.toLowerCase().endsWith('.lua') || initialStoreCode.includes('end') || initialStoreCode.includes('local ');
-  const [language, setLanguage] = useState<string>(isLuaByDefault ? 'lua' : 'javascript');
+  const detectLanguage = (text: string) =>
+    scriptMode(asset ?? objectNode ?? { name }) || (/^\s*(--|local\s|end\b)/m.test(text) ? 'lua' : 'javascript');
+  const [language, setLanguage] = useState<string>(detectLanguage(initialStoreCode));
 
   const editorRef = useRef<any>(null);
-  const providerRef = useRef<any>(null);
+  const providerRef = useRef<{ dispose(): void }[]>([]);
   const containerRef = useRef<HTMLDivElement>(null);
   const syncTimeoutRef = useRef<any>(null);
-  const lastLoadedAssetIdRef = useRef<string>(assetId);
+  const sceneId = useRef(useStore.getState().sceneId);
 
   // Synchronously flush current code to Zustand store
   const flushToStore = useCallback((valToSync?: string) => {
@@ -309,33 +310,14 @@ export default function ScriptEditorView({ assetId }: Props) {
     }, 500);
   }, [flushToStore]);
 
-  // Sync local code state ONLY when switching to a different script asset
-  useEffect(() => {
-    if (lastLoadedAssetIdRef.current !== assetId) {
-      // Flush previous script changes before loading new one
-      flushToStore();
-
-      const currentCode = asset
-        ? (asset.content ?? '-- New Script\n')
-        : (objectNode?.scriptCode ?? '-- New Script\n');
-      setCode(currentCode);
-      codeRef.current = currentCode;
-      lastLoadedAssetIdRef.current = assetId;
-
-      const isLua = name.toLowerCase().endsWith('.lua') || currentCode.includes('end') || currentCode.includes('local ');
-      setLanguage(isLua ? 'lua' : 'javascript');
-    }
-  }, [assetId, asset, objectNode, name, flushToStore]);
-
-  // Flush on unmount and dispose provider
+  // Each document mounts with its own key. Commit pending input to that document only.
   useEffect(() => {
     return () => {
       if (syncTimeoutRef.current) {
         clearTimeout(syncTimeoutRef.current);
+        if (sceneId.current === useStore.getState().sceneId) flushToStore(codeRef.current);
       }
-      if (providerRef.current) {
-        providerRef.current.dispose();
-      }
+      providerRef.current.splice(0).forEach(p => p.dispose());
     };
   }, []);
 
@@ -346,12 +328,14 @@ export default function ScriptEditorView({ assetId }: Props) {
   };
 
   const handleRunScript = () => {
+    if (language !== 'lua') return;
     const scriptVal = editorRef.current ? editorRef.current.getValue() : code;
     handleSave(scriptVal);
     const result = executeRobloxLuaScript(scriptVal);
     if (result.success && result.partsCreated > 0) {
       setTimeout(() => {
-        useStore.getState().setActiveScript(null);
+        const state = useStore.getState();
+        if (state.activeScriptId === assetId) state.setWorkspaceMode('level');
       }, 400);
     }
   };
@@ -432,7 +416,7 @@ export default function ScriptEditorView({ assetId }: Props) {
 
     // Flush to store on blur (loss of focus)
     editor.onDidBlurEditorText(() => {
-      flushToStore();
+      if (syncTimeoutRef.current) flushToStore();
     });
 
     // Ctrl+S / Cmd+S shortcut
@@ -440,13 +424,7 @@ export default function ScriptEditorView({ assetId }: Props) {
       handleSave();
     });
 
-    if (providerRef.current) {
-      if (Array.isArray(providerRef.current)) {
-        providerRef.current.forEach((p) => p?.dispose?.());
-      } else {
-        providerRef.current?.dispose?.();
-      }
-    }
+    providerRef.current.splice(0).forEach(p => p.dispose());
 
     // Register Lua, JavaScript, and TypeScript completions
     const disposables: any[] = [];
@@ -478,7 +456,7 @@ export default function ScriptEditorView({ assetId }: Props) {
   return (
     <div className="flex flex-col h-full bg-[#1e1e1e] select-none">
       {/* Toolbar Header */}
-      <div className="flex items-center justify-between px-3 py-1.5 bg-[#252526] border-b border-[#3c3c3c] shrink-0 gap-2">
+      <div className="flex items-center justify-between overflow-x-auto px-3 py-1.5 bg-[#252526] border-b border-[#3c3c3c] shrink-0 gap-2">
         <div className="flex items-center gap-2">
           <Code2 size={14} className="text-cyan-400" />
           <span className="text-xs text-text-primary font-mono font-semibold">{name}</span>
@@ -486,13 +464,19 @@ export default function ScriptEditorView({ assetId }: Props) {
           {/* Language Selector */}
           <select
             value={language}
-            onChange={(e) => setLanguage(e.target.value)}
+            aria-label="Script language"
+            onChange={(e) => {
+              const scriptLanguage = e.target.value;
+              setLanguage(scriptLanguage);
+              if (asset) updateAsset(assetId, { scriptLanguage });
+              else if (objectNode) updateObject(assetId, { scriptLanguage });
+            }}
             className="bg-[#1e1e1e] border border-[#3c3c3c] text-text-secondary hover:text-text-primary text-[10px] font-mono px-2 py-0.5 rounded outline-none cursor-pointer"
           >
-            <option value="lua">Lua (.lua)</option>
+            <option value="lua">Lua (supported subset)</option>
             <option value="javascript">JavaScript (.js)</option>
-            <option value="typescript">TypeScript (.ts)</option>
-            <option value="python">Python (.py)</option>
+            <option value="typescript">TypeScript (editing only)</option>
+            <option value="python">Python (editing only)</option>
             <option value="json">JSON (.json)</option>
             <option value="plaintext">Plain Text</option>
           </select>
@@ -545,11 +529,12 @@ export default function ScriptEditorView({ assetId }: Props) {
           <button
             type="button"
             onClick={handleRunScript}
-            title="Run Script & Instantiate Models in 3D Scene"
-            className="flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-400 rounded transition-all cursor-pointer shadow-sm"
+            disabled={language !== 'lua'}
+            title={language === 'lua' ? 'Run supported Lua commands in the scene' : 'Only Lua can run directly in this editor'}
+            className="flex items-center gap-1.5 px-3 py-1 text-[10px] font-bold bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/50 text-emerald-400 rounded transition-all cursor-pointer shadow-sm disabled:opacity-60 disabled:cursor-default"
           >
             <Play size={12} className="fill-current text-emerald-400" />
-            <span>Run Script (Instantiate)</span>
+            <span>{language === 'lua' ? 'Run Lua' : language === 'javascript' && asset ? 'JS runs on attached objects in Play' : 'Editing only'}</span>
           </button>
         </div>
       </div>
@@ -565,6 +550,7 @@ export default function ScriptEditorView({ assetId }: Props) {
           onMount={handleEditorMount}
           onChange={(value) => {
             if (value !== undefined) {
+              codeRef.current = value;
               setCode(value);
               debouncedSyncToStore(value);
             }

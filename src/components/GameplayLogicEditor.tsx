@@ -1,7 +1,9 @@
+import { prefabLibrary, isPrefab } from '../store/prefabs';
 import React, { useState } from 'react';
-import { useStore, Quest, QuestObjective, ScriptedEvent, ScriptedEventAction } from '../store/useStore';
+import { useStore, isDescendantOf, Quest, QuestObjective, ScriptedEvent, ScriptedEventAction } from '../store/useStore';
 import { toast } from '../store/useToastStore';
 import {
+  Code2,
   Plus,
   Trash2,
   Sparkles,
@@ -13,6 +15,43 @@ import {
   Play,
   Bookmark
 } from 'lucide-react';
+
+import { useAssetStore } from '../store/useAssetStore';
+
+const ScriptEditorView = React.lazy(() => import('./ScriptEditorView'));
+
+function Scripts() {
+  const { objects, activeScriptId, openScript, addScript } = useStore();
+  const assets = useAssetStore(s => s.assets);
+  const scripts = [
+    ...objects.filter(o => o.type === 'script' && !isDescendantOf(o.id, 'asset_vault', objects)).map(o => ({ id: o.id, name: o.name, source: 'Scene' })),
+    ...assets.filter(a => a.type === 'script').map(a => ({ id: a.id, name: a.name, source: 'Asset' })),
+  ];
+  if (activeScriptId && scripts.some(s => s.id === activeScriptId)) {
+    return <div className="flex-1 min-w-0 h-full"><ScriptEditorView key={activeScriptId} assetId={activeScriptId} /></div>;
+  }
+  return (
+    <div className="flex-1 overflow-y-auto p-5">
+      <div className="mx-auto max-w-lg space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <h2 className="text-sm font-semibold text-zinc-100">Scripts</h2>
+          <button onClick={() => addScript(null)} className="flex gap-1 items-center rounded bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-white">
+            <Plus size={14} /> Create Script
+          </button>
+        </div>
+        {!scripts.length && <p className="text-zinc-400">No scripts yet. Create a scene script or import one from the Content Browser.</p>}
+        {scripts.map(script => (
+          <button key={script.id} onClick={() => openScript(script.id)}
+            className="flex items-center w-full gap-2 rounded border border-zinc-800 p-2 text-zinc-200 hover:bg-zinc-800">
+            <Code2 size={14} className="text-emerald-400" />
+            <span className="truncate">{script.name}</span>
+            <span className="ml-auto text-zinc-400">{script.source}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export default function GameplayLogicEditor() {
   const {
@@ -27,12 +66,12 @@ export default function GameplayLogicEditor() {
     gameVariables,
     setGameVariable,
     deleteGameVariable,
-    objects,
+    objects: sceneObjects,
     executeScriptedEvent,
-    triggerScriptedEvents
   } = useStore();
 
-  const [activeTab, setActiveTab] = useState<'quests' | 'events' | 'variables'>('quests');
+  const objects = React.useMemo(() => sceneObjects.filter(o => !isDescendantOf(o.id, 'asset_vault', sceneObjects)), [sceneObjects]);
+  const activeTab = useStore(s => s.gameplayTab);
 
   // Local creation states
   const [newQuestTitle, setNewQuestTitle] = useState('');
@@ -60,7 +99,12 @@ export default function GameplayLogicEditor() {
   // Event Action creation
   const [newActType, setNewActType] = useState<ScriptedEventAction['type']>('dialogue');
   const [newActDialogue, setNewActDialogue] = useState('');
-  const [newActSpawnName, setNewActSpawnName] = useState('');
+  const [spawnKey, setSpawnKey] = useState('box');
+  const assets = useAssetStore(s => s.assets);
+  const spawnOptions = [
+    ...prefabLibrary(useStore.getState()).map(t => ({ key: JSON.stringify([t.sceneId, t.id]), id: t.id, sceneId: t.sceneId, name: t.name, label: t.name + ' · ' + t.sceneName })),
+    ...assets.filter(isPrefab).map(a => ({ key: JSON.stringify([a.id]), id: a.id, sceneId: undefined, name: a.name, label: a.name })),
+  ];
   const [newActSpawnPos, setNewActSpawnPos] = useState('[0, 1, 0]');
   const [newActVarKey, setNewActVarKey] = useState('');
   const [newActVarVal, setNewActVarVal] = useState('true');
@@ -199,11 +243,20 @@ export default function GameplayLogicEditor() {
       params.position = newActDialoguePosition;
       params.duration = Number(newActDialogueDuration) || 4.0;
     } else if (newActType === 'spawn_prefab') {
-      params.prefabName = newActSpawnName || 'Cube';
+      const template = spawnOptions.find(o => o.key === spawnKey);
+      if (!template && spawnKey.startsWith('[')) return toast.error('Choose an available prefab.');
+      params.prefabName = template?.name ?? spawnKey;
+      if (template) {
+        params.prefabId = template.id;
+        params.prefabSceneId = template.sceneId;
+      }
       try {
         params.position = JSON.parse(newActSpawnPos);
+        if (!Array.isArray(params.position) || params.position.length !== 3 || !params.position.every(Number.isFinite)) {
+          throw Error('Invalid coordinates');
+        }
       } catch {
-        params.position = [0, 1, 0];
+        return toast.error('Enter three coordinates, for example [0, 1, 0].');
       }
     } else if (newActType === 'set_variable') {
       params.key = newActVarKey || 'flag';
@@ -270,7 +323,7 @@ export default function GameplayLogicEditor() {
     updateScriptedEvent(selectedEventId, { actions: updatedActions });
 
     setNewActDialogue('');
-    setNewActSpawnName('');
+    setSpawnKey('box');
     setNewActVarKey('');
     setNewActTargetObj('');
     setNewActVisibility('true');
@@ -339,23 +392,20 @@ export default function GameplayLogicEditor() {
   return (
     <div className="h-full w-full flex flex-col bg-[#0b0b0f] text-[11px] font-sans overflow-hidden">
       {/* Workspace Tabs Header */}
-      <div className="flex items-center justify-between border-b border-neutral-800 bg-[#12121a] px-4 py-2 shrink-0">
-        <div className="flex items-center gap-1">
-          <Sparkles className="text-emerald-400 w-4 h-4 mr-1.5" />
-          <span className="text-[12px] font-bold text-white tracking-widest uppercase">Gameplay & Logic Configurator</span>
-        </div>
-        <div className="flex bg-[#0b0b0f] p-0.5 rounded border border-neutral-800">
-          {[
-            { id: 'quests', label: 'QUESTS & MISSIONS', icon: BookOpen },
-            { id: 'events', label: 'SCRIPTED EVENTS', icon: Zap },
-            { id: 'variables', label: 'GLOBAL VARIABLES', icon: Variable }
-          ].map(tab => {
+      <nav aria-label="Gameplay sections" className="flex flex-wrap items-center gap-1 border-b border-neutral-800 bg-[#12121a] px-2 py-2 shrink-0">
+          {([
+            { id: 'scripts', label: 'Scripts', icon: Code2 },
+            { id: 'events', label: 'Events', icon: Zap },
+            { id: 'variables', label: 'Variables', icon: Variable },
+            { id: 'quests', label: 'Quests', icon: BookOpen },
+          ] as const).map(tab => {
             const isActive = activeTab === tab.id;
             const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
+                aria-pressed={isActive}
+                onClick={() => useStore.setState({ gameplayTab: tab.id, activeScriptId: null })}
                 className={`flex items-center gap-1.5 px-3 py-1 rounded text-[10px] font-bold tracking-wider transition-colors cursor-pointer ${
                   isActive
                     ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shadow-inner'
@@ -367,11 +417,17 @@ export default function GameplayLogicEditor() {
               </button>
             );
           })}
-        </div>
-      </div>
+          <button className="hidden lg:flex items-center gap-1 px-2 py-1 ml-auto text-zinc-300 hover:text-white" onClick={() => {
+            const state = useStore.getState();
+            const players = objects.filter(o => o.parentId === 'starter_player' && o.type !== 'script');
+            const player = players.find(o => o.id === state.activePlayerId) ?? players[0];
+            if (!state.inspectorVisible) state.toggleInspector();
+            state.selectObject(player?.id ?? 'player_settings');
+          }}><Target size={12} /> Player Settings</button>
+      </nav>
 
-      {/* Main Area */}
       <div className="flex-1 flex overflow-hidden">
+        {activeTab === 'scripts' && <Scripts />}
         {/* QUESTS VIEW */}
         {activeTab === 'quests' && (
           <>
@@ -807,14 +863,16 @@ export default function GameplayLogicEditor() {
                     {newActType === 'spawn_prefab' && (
                       <div className="grid grid-cols-2 gap-3">
                         <div className="flex flex-col gap-1">
-                          <span className="text-text-secondary text-[9px]">Prefab / Asset Name</span>
-                          <input
-                            type="text"
-                            placeholder="e.g. Orc, Chest, Coin..."
-                            value={newActSpawnName}
-                            onChange={e => setNewActSpawnName(e.target.value)}
-                            className="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 text-white outline-none focus:border-emerald-500"
-                          />
+                          <span className="text-text-secondary text-[9px]">Prefab or primitive</span>
+                          <select aria-label="Prefab or primitive" value={spawnKey} onChange={e => setSpawnKey(e.target.value)}
+                            className="bg-neutral-900 border border-neutral-800 rounded px-2 py-1.5 text-white">
+                            {spawnOptions.length > 0 && <optgroup label="Prefabs">
+                              {spawnOptions.map(o => <option key={o.key} value={o.key}>{o.label}</option>)}
+                            </optgroup>}
+                            <optgroup label="Primitives">
+                              {['box','sphere','cylinder','cone','wedge','pyramid','torus'].map(name => <option key={name} value={name}>{name}</option>)}
+                            </optgroup>
+                          </select>
                         </div>
                         <div className="flex flex-col gap-1">
                           <span className="text-text-secondary text-[9px]">Coordinates [X, Y, Z]</span>

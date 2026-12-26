@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { DEFAULT_WORLD_GRAVITY, resolveWorldGravity } from './worldGravity';
 
 export interface WaveParams {
   waveHeight?: number;
@@ -78,7 +79,8 @@ export function updateWaterBuoyancy(
   delta: number,
   waveParams?: WaveParams,
   buoyancyDensity: number = 1.0,
-  fluidDragDamping: number = 0.92
+  fluidDragDamping: number = 0.92,
+  worldGravity: number = DEFAULT_WORLD_GRAVITY
 ) {
   const waveHeight = getWaveDisplacementAt(object.position.x, object.position.z, uTime, waveParams);
   const targetY = waterSurfaceY + waveHeight;
@@ -94,8 +96,8 @@ export function updateWaterBuoyancy(
 
   // Archimedes Displacement Force
   const fluidDensity = 1000 * buoyancyDensity; // kg/m^3 (Water)
-  const gravity = 9.81;
-  const maxBuoyantForce = fluidDensity * volume * gravity; // Upward force when fully submerged
+  const gravityY = resolveWorldGravity(worldGravity);
+  const maxBuoyantForce = -fluidDensity * volume * gravityY;
 
   // Calculate submergence ratio based on current Y position relative to wave surface
   const height = Math.max(0.1, scale.y);
@@ -104,7 +106,7 @@ export function updateWaterBuoyancy(
 
   // Net Vertical Force = Upward Displacement - Downward Weight
   const totalUpwardForce = maxBuoyantForce * submergenceFraction;
-  const totalDownwardForce = massKg * gravity;
+  const totalDownwardForce = -massKg * gravityY;
   const netYForce = totalUpwardForce - totalDownwardForce;
 
   // Acceleration = Force / Mass

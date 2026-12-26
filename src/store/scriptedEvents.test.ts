@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useStore, ScriptedEvent, Quest } from './useStore';
+import { useStore, ScriptedEvent } from './useStore';
 import { executeRobloxLuaScript } from '../utils/robloxLuaEngine';
 
 describe('Scripted Action Triggers & Lua Bridge', () => {

@@ -1,3 +1,4 @@
+import { assetCategory } from '../store/prefabs';
 import * as React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -159,7 +160,7 @@ export function LazyImage({
 }
 
 // Styled visual placeholder SVGs for premium aesthetics
-export function AssetThumbnailPlaceholder({ type, category }: { type: string; category: string }) {
+export function AssetThumbnailPlaceholder({ category }: { type: string; category: string }) {
   switch (category) {
     case 'Models':
       return (
@@ -261,7 +262,6 @@ export function AssetCard({
   const [hoverTimer, setHoverTimer] = useState<ReturnType<typeof setTimeout> | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const isHoveringRef = useRef(false);
-  const activePreviewAsset = useStore((s) => s.activePreviewAsset);
   const isPickingAsset = useStore((s) => s.isPickingAsset);
   const setIsPickingAsset = useStore((s) => s.setIsPickingAsset);
   const activePickerTarget = useStore((s) => s.activePickerTarget);
@@ -294,18 +294,8 @@ export function AssetCard({
     }
   };
 
-  const assetCat = asset.category || (
-    asset.type === 'model' ? 'Models' :
-    asset.type === 'image' ? 'Textures' :
-    asset.type === 'material' ? 'Materials' :
-    asset.type === 'script' ? 'Scripts' :
-    asset.type === 'scene' ? 'Scenes' :
-    asset.type === 'audio' ? 'Audio' :
-    asset.type === 'prefab' || asset.type === 'primitive_prefab' ? 'Prefabs' : 'Models'
-  );
-
+  const assetCat = assetCategory(asset);
   const meta = getCategoryMeta(assetCat);
-  const glowBorderClass = getCategoryClasses(assetCat);
 
   const handlePointerEnter = () => {
     if (hoverTimer) clearTimeout(hoverTimer);
@@ -361,7 +351,6 @@ export function AssetCard({
     };
   }, [hoverTimer]);
 
-  const IconComponent = meta.icon;
 
   return (
     <div
@@ -410,12 +399,13 @@ export function AssetCard({
             setIsPickingAsset(false);
             setActivePickerTarget(null);
             toast.success('Texture Assigned', `Terrain ${activePickerTarget === 'terrainSandTexture' ? 'Sand' : 'Dirt'} texture updated.`);
-          } else if (activePickerTarget === 'celestialTexture') {
+          } else if (activePickerTarget === 'celestialTexture' || activePickerTarget.startsWith('celestialTexture_')) {
             if (asset.type !== 'image' && (asset as any).type !== 'texture' && (asset as any).type !== 'material') {
               toast.error('Invalid Asset Type', 'Please select a texture or image asset.');
               return;
             }
-            const targetId = selectedId || 'moon-light';
+            const targetId = activePickerTarget.startsWith('celestialTexture_')
+              ? activePickerTarget.slice('celestialTexture_'.length) : selectedId || 'moon-light';
             updateObject(targetId, {
               textureUrl: pathVal,
               textureName: asset.name,
@@ -445,21 +435,26 @@ export function AssetCard({
               return;
             }
             const env = useStore.getState().environment;
-            const layers = env.lensFlareLayers || [];
+            const layers = env.lensFlareLayers ?? [{
+              id: 'legacy-flare', name: 'Default Flare', enabled: true,
+              textureUrl: env.lensFlareTextureUrl || '/Lens_flares_001-clearcut.png',
+              offsetX: env.lensFlareOffsetX ?? -0.06, offsetY: env.lensFlareOffsetY ?? 0.05,
+              scale: env.lensFlareScale ?? 3600, opacity: 1,
+            }];
             const parts = activePickerTarget.split('_');
-            const targetType = parts[0];
-            const layerIdx = parts.length > 1 ? parseInt(parts[1], 10) : 0;
+            const layerIdx = activePickerTarget.startsWith('lensFlareLayer_')
+              ? layers.findIndex(layer => layer.id === activePickerTarget.slice('lensFlareLayer_'.length))
+              : parts.length > 1 ? parseInt(parts[1], 10) : 0;
             const updated = [...layers];
             if (updated[layerIdx]) {
-              if (targetType === 'lensFlareSun') {
-                updated[layerIdx] = { ...updated[layerIdx], sunTextureUrl: pathVal, textureUrl: pathVal };
-              } else if (targetType === 'lensFlareMoon') {
-                updated[layerIdx] = { ...updated[layerIdx], moonTextureUrl: pathVal };
-              } else {
-                updated[layerIdx] = { ...updated[layerIdx], textureUrl: pathVal };
-              }
-            } else if (updated.length > 0) {
-              updated[0] = { ...updated[0], textureUrl: pathVal };
+              updated[layerIdx] = { ...updated[layerIdx], sunTextureUrl: pathVal, textureUrl: pathVal, targetCelestial: 'sun', autoSwitch: false };
+            } else if (!activePickerTarget.startsWith('lensFlareLayer_') && updated.length > 0) {
+              updated[0] = { ...updated[0], sunTextureUrl: pathVal, textureUrl: pathVal, targetCelestial: 'sun', autoSwitch: false };
+            } else {
+              setIsPickingAsset(false);
+              setActivePickerTarget(null);
+              toast.error('Layer Removed', 'The selected flare layer no longer exists.');
+              return;
             }
             useStore.getState().updateEnvironment({ lensFlareLayers: updated });
             toast.success('Lens Flare Updated', `${asset.name} assigned to Lens Flare Layer ${layerIdx + 1}`);
@@ -687,16 +682,7 @@ export function AssetPreviewPortal() {
 
   if (!activePreviewAsset || !previewRect) return null;
 
-  const assetCat = activePreviewAsset.category || (
-    activePreviewAsset.type === 'model' ? 'Models' :
-    activePreviewAsset.type === 'image' ? 'Textures' :
-    activePreviewAsset.type === 'material' ? 'Materials' :
-    activePreviewAsset.type === 'script' ? 'Scripts' :
-    activePreviewAsset.type === 'scene' ? 'Scenes' :
-    activePreviewAsset.type === 'audio' ? 'Audio' :
-    activePreviewAsset.type === 'prefab' || activePreviewAsset.type === 'primitive_prefab' ? 'Prefabs' : 'Models'
-  );
-
+  const assetCat = assetCategory(activePreviewAsset);
   const meta = getCategoryMeta(assetCat);
 
   // Position calculation
@@ -822,25 +808,3 @@ export function AssetPreviewPortal() {
     document.body
   );
 }
-
-// Helpers for grid-glow borders compatible with Tailwind
-const getCategoryClasses = (category: string) => {
-  switch (category) {
-    case 'Models':
-      return 'hover:border-sky-500/50 hover:shadow-[0_0_15px_rgba(14,165,233,0.3)]';
-    case 'Textures':
-      return 'hover:border-orange-500/50 hover:shadow-[0_0_15px_rgba(249,115,22,0.3)]';
-    case 'Materials':
-      return 'hover:border-violet-500/50 hover:shadow-[0_0_15px_rgba(139,92,246,0.3)]';
-    case 'Scripts':
-      return 'hover:border-emerald-500/50 hover:shadow-[0_0_15px_rgba(16,185,129,0.3)]';
-    case 'Audio':
-      return 'hover:border-amber-500/50 hover:shadow-[0_0_15px_rgba(245,158,11,0.3)]';
-    case 'Prefabs':
-      return 'hover:border-rose-500/50 hover:shadow-[0_0_15px_rgba(244,63,94,0.3)]';
-    case 'Scenes':
-      return 'hover:border-teal-500/50 hover:shadow-[0_0_15px_rgba(20,184,166,0.3)]';
-    default:
-      return 'hover:border-neutral-500/50 hover:shadow-[0_0_15px_rgba(115,115,115,0.3)]';
-  }
-};

@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Cuboid, Code2, X, Plus, Layers, Edit2 } from 'lucide-react';
-import { useStore, SceneData } from '../store/useStore';
+import { Code2, X, Plus, Layers, Edit2 } from 'lucide-react';
+import { useStore } from '../store/useStore';
 import { useAssetStore } from '../store/useAssetStore';
 
 export default function ViewportTabBar() {
+  const playing = useStore(s => s.isPlaying);
   const openScripts = useStore((s) => s.openScripts);
   const activeScriptId = useStore((s) => s.activeScriptId);
   const closeScript = useStore((s) => s.closeScript);
@@ -52,7 +53,7 @@ export default function ViewportTabBar() {
 
   const handleSceneClick = (sceneId: string) => {
     switchScene(sceneId);
-    setActiveScript(null); // Show viewport, not a script
+    if (useStore.getState().workspaceMode === 'logic') useStore.getState().setWorkspaceMode('level');
   };
 
   const handleDoubleClick = (sceneId: string, currentName: string) => {
@@ -160,11 +161,13 @@ export default function ViewportTabBar() {
       {openScripts.map((id) => {
         const asset = assets.find((a) => a.id === id);
         const objNode = objects.find((o) => o.id === id);
+        if (!asset && !objNode) return null;
         const name = asset ? asset.name : (objNode?.name ?? id);
         const isActive = id === activeScriptId;
         return (
           <button
             key={id}
+            disabled={playing}
             onClick={() => setActiveScript(id)}
             className={`flex items-center gap-1.5 px-3 h-full text-[11px] border-r border-[#2e2e35] transition-colors shrink-0 group ${
               isActive

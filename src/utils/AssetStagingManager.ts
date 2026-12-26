@@ -1,7 +1,7 @@
-import * as THREE from 'three';
 import { useGLTF, useFBX } from '@react-three/drei';
 import { OBJLoader } from 'three-stdlib';
 import { TextureManager } from './TextureManager';
+import { isOrphanedBlobUrl } from './blobRegistry';
 
 export type StagingAssetType = 'model' | 'gltf' | 'fbx' | 'obj' | 'texture' | 'image';
 export type StagingStatus = 'queued' | 'staging' | 'ready' | 'error';
@@ -43,7 +43,6 @@ class AssetStagingManagerClass {
   private assetStatuses = new Map<string, StagingStatus>();
   private maxConcurrency = 1;
   private activeCount = 0;
-  private isProcessing = false;
 
   private progressListeners = new Set<ProgressListener>();
   private itemReadyListeners = new Set<ItemReadyListener>();
@@ -52,7 +51,7 @@ class AssetStagingManagerClass {
    * Pre-stages an asset (GLTF, FBX, OBJ, or Texture) into memory
    */
   public stageAsset(url: string, type: StagingAssetType = 'gltf'): Promise<void> {
-    if (!url) return Promise.resolve();
+    if (!url || isOrphanedBlobUrl(url)) return Promise.resolve();
 
     // Normalize type
     let normalizedType: StagingAssetType = type;
@@ -106,6 +105,14 @@ class AssetStagingManagerClass {
         this.emitProgress(item);
 
         try {
+          if (isOrphanedBlobUrl(url)) {
+            item.status = 'error';
+            item.error = 'Expired Blob URL';
+            this.assetStatuses.set(url, 'error');
+            resolve();
+            return;
+          }
+
           if (normalizedType === 'obj') {
             if (typeof document !== 'undefined' && typeof OBJLoader !== 'undefined') {
               const loader = new OBJLoader();
@@ -115,7 +122,16 @@ class AssetStagingManagerClass {
             }
           } else if (normalizedType === 'fbx') {
             if (typeof useFBX !== 'undefined' && typeof (useFBX as any).preload === 'function') {
-              (useFBX as any).preload(url);
+              try {
+                const preloadPromise = (useFBX as any).preload(url);
+                if (preloadPromise && typeof preloadPromise.catch === 'function') {
+                  preloadPromise.catch((err: any) => {
+                    console.warn(`[AssetStagingManager] Handled FBX preload error for "${url}":`, err?.message || err);
+                  });
+                }
+              } catch (e: any) {
+                console.warn(`[AssetStagingManager] FBX preload error for "${url}":`, e?.message || e);
+              }
             }
           } else if (normalizedType === 'texture' || normalizedType === 'image') {
             if (typeof document !== 'undefined') {
@@ -124,7 +140,16 @@ class AssetStagingManagerClass {
           } else {
             // Default: GLTF / GLB
             if (typeof useGLTF !== 'undefined' && typeof (useGLTF as any).preload === 'function') {
-              (useGLTF as any).preload(url);
+              try {
+                const preloadPromise = (useGLTF as any).preload(url);
+                if (preloadPromise && typeof preloadPromise.catch === 'function') {
+                  preloadPromise.catch((err: any) => {
+                    console.warn(`[AssetStagingManager] Handled GLTF preload error for "${url}":`, err?.message || err);
+                  });
+                }
+              } catch (e: any) {
+                console.warn(`[AssetStagingManager] GLTF preload error for "${url}":`, e?.message || e);
+              }
             }
           }
 

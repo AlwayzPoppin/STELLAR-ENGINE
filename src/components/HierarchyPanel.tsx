@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { useStore, SceneObject } from '../store/useStore';
-import { useAssetStore } from '../store/useAssetStore';
+import { useStore, SceneObject, isDescendantOf } from '../store/useStore';
+import { processImportedFile, useAssetStore } from '../store/useAssetStore';
 import { toast } from '../store/useToastStore';
 import {
   Box,
@@ -78,10 +78,8 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
-  const activeAnimation = useStore((state) => {
-    const obj = state.objects.find((o) => o.id === objId);
-    return obj?.activeAnimation || null;
-  });
+  const preview = useStore(state => state.hierarchyAnimationPreview);
+  const isSimulating = useStore(state => state.isPlaying);
 
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
@@ -120,6 +118,7 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
   return (
     <div>
       <div
+        data-testid={`animation-folder-${objId}`}
         onClick={(e) => {
           e.stopPropagation();
           setIsExpanded(!isExpanded);
@@ -153,7 +152,7 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
       </div>
       {isExpanded &&
         [...clips].sort((a, b) => a.localeCompare(b)).map((clip) => {
-          const isSelected = activeAnimation === clip;
+          const isSelected = preview?.objectId === objId && preview.clipName === clip;
           return (
             <div
               key={clip}
@@ -167,16 +166,7 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
                 e.stopPropagation();
                 // Select the main model object
                 useStore.getState().selectObject(objId);
-                const nextAnim = isSelected ? 'None' : clip;
-                // Set the active animation on the model
-                useStore.getState().updateObject(objId, { activeAnimation: nextAnim });
-                
-                if (nextAnim === 'None') {
-                  useStore.getState().setTracks([]);
-                } else {
-                  // Bake the animation track keyframes into the store
-                  useStore.getState().loadClipToTimeline(objId, nextAnim);
-                }
+                useStore.getState().toggleHierarchyAnimationPreview(objId, clip);
               }}
               onContextMenu={(e) => {
                 e.preventDefault();
@@ -192,7 +182,11 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
                 <div className="w-[18px] h-[18px] flex items-center justify-center shrink-0">
                   <span className="w-[14px]" />
                 </div>
-                {/* A play icon or film icon */}
+                <button type="button" disabled={isSimulating}
+                  aria-label={`${isSelected ? 'Stop' : 'Play'} ${clip} on ${objId}`}
+                  aria-pressed={isSelected}
+                  onClick={e => { e.stopPropagation(); useStore.getState().selectObject(objId); useStore.getState().toggleHierarchyAnimationPreview(objId, clip); }}
+                  className="flex items-center justify-center disabled:opacity-40 cursor-pointer">
                 <svg
                   viewBox="0 0 24 24"
                   fill={isSelected ? 'currentColor' : 'none'}
@@ -200,8 +194,9 @@ const AnimationFolderItem = React.memo(function AnimationFolderItem({
                   strokeWidth="2.5"
                   className={`w-[11px] h-[11px] ${isSelected ? 'text-purple-400' : 'text-text-secondary group-hover:text-text-primary'}`}
                 >
-                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  {isSelected ? <rect x="5" y="5" width="14" height="14" /> : <polygon points="5 3 19 12 5 21 5 3" />}
                 </svg>
+                </button>
                 <span className={`truncate text-[11px] font-mono ${isSelected ? 'font-bold' : ''}`}>
                   {clip}
                 </span>
@@ -279,6 +274,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
 
   const handleDragStart = (e: React.DragEvent) => {
     e.dataTransfer.setData('text/plain', obj.id);
+    e.dataTransfer.setData('application/x-stellar-object', obj.id);
     e.stopPropagation();
   };
 
@@ -323,33 +319,7 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
     const assetData = e.dataTransfer.getData('application/json');
     if (assetData) {
       try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'model' || asset.type === 'scene') {
-          const lower = (asset.name || asset.url || '').toLowerCase();
-          const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-          useStore.getState().addObject({
-            id: `obj_${crypto.randomUUID()}`,
-            name: asset.name,
-            type: modelType,
-            url: asset.url?.startsWith('data:') ? asset.id : (asset.url || ''),
-            position: [0, 0, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            parentId: obj.id,
-          });
-        } else if (asset.type === 'material') {
-          useStore.getState().addObject({
-            id: `obj_${crypto.randomUUID()}`,
-            name: `Box with ${asset.name}`,
-            type: 'mesh',
-            geometry: 'box',
-            position: [0, 1, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            material: { color: '#888888', roughness: 0.2, metalness: 0.8, envMapIntensity: 1 },
-            parentId: obj.id,
-          });
-        }
+        useStore.getState().placeAsset(JSON.parse(assetData), obj.id);
       } catch (err) {
         console.error('Failed to parse dropped asset data:', err);
       }
@@ -612,81 +582,15 @@ const TreeItem = React.memo(function TreeItem({ obj, depth }: { obj: SceneObject
 export default function HierarchyPanel() {
   const objects = useStore((state) => state.objects);
   const selectedIds = useStore((state) => state.selectedIds);
-  const deleteObject = useStore((state) => state.deleteObject);
   const setParent = useStore((state) => state.setParent);
-  const duplicateObject = useStore((state) => state.duplicateObject);
-  const groupSelected = useStore((state) => state.groupSelected);
-  const setRenamingId = useStore((state) => state.setRenamingId);
   const toggleSidebar = useStore((state) => state.toggleSidebar);
-  const copyObject = useStore((state) => state.copyObject);
-  const pasteObject = useStore((state) => state.pasteObject);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [workspaceExpanded, setWorkspaceExpanded] = useState(true);
   const [starterPlayerExpanded, setStarterPlayerExpanded] = useState(true);
-  const [assetVaultExpanded, setAssetVaultExpanded] = useState(true);
   const [isWorkspaceDragOver, setIsWorkspaceDragOver] = useState(false);
   const [isStarterPlayerDragOver, setIsStarterPlayerDragOver] = useState(false);
-  const [isAssetVaultDragOver, setIsAssetVaultDragOver] = useState(false);
   const [isLightingDragOver, setIsLightingDragOver] = useState(false);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const activeEl = document.activeElement as HTMLElement | null;
-
-      const isInput = (el: HTMLElement | null) => {
-        if (!el) return false;
-        const tag = el.tagName?.toUpperCase();
-        return (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          el.isContentEditable ||
-          el.getAttribute('contenteditable') === 'true' ||
-          Boolean(el.closest?.('.monaco-editor, [contenteditable="true"], input, textarea, select'))
-        );
-      };
-
-      if (isInput(target) || isInput(activeEl)) return;
-
-      if (e.key === 'Delete') {
-        if (selectedIds.length > 0) {
-          selectedIds.filter((id) => id !== 'world_settings').forEach((id) => deleteObject(id));
-        }
-      } else if (e.key === 'F2') {
-        if (selectedIds.length === 1) {
-          e.preventDefault();
-          setRenamingId(selectedIds[0]);
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
-        if (selectedIds.length === 1) {
-          e.preventDefault();
-          duplicateObject(selectedIds[0]);
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
-        if (selectedIds.length > 0) {
-          e.preventDefault();
-          groupSelected();
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
-        if (selectedIds.length === 1) {
-          const obj = objects.find((o) => o.id === selectedIds[0]);
-          if (obj) {
-            e.preventDefault();
-            copyObject(obj);
-          }
-        }
-      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'v') {
-        e.preventDefault();
-        const targetParentId = selectedIds[0] || 'workspace';
-        pasteObject(targetParentId);
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [selectedIds, deleteObject, duplicateObject, groupSelected, setRenamingId, objects, copyObject, pasteObject]);
 
   const [lightingExpanded, setLightingExpanded] = useState(true);
   const [starterGuiExpanded, setStarterGuiExpanded] = useState(true);
@@ -719,18 +623,12 @@ export default function HierarchyPanel() {
       (searchQuery ? o.name.toLowerCase().includes(searchQuery.toLowerCase()) : true),
   );
 
-  // AssetVault: children of the asset_vault service folder
-  const assetVaultChildren = objects.filter(
-    (o) =>
-      o.parentId === 'asset_vault' &&
-      (searchQuery ? o.name.toLowerCase().includes(searchQuery.toLowerCase()) : true),
-  );
-
   // Lighting: children of the lighting service folder (guarantees Sun & Moon exist)
   const lightingChildren = useMemo(() => {
     const matched = objects.filter(
       (o) =>
         (o.parentId === 'lighting' || o.parentId === 'lighting-service' || o.type === 'SUN' || o.type === 'MOON' || o.id === 'sun-light' || o.id === 'moon-light') &&
+        !isDescendantOf(o.id, 'asset_vault', objects) &&
         (searchQuery ? o.name.toLowerCase().includes(searchQuery.toLowerCase()) : true),
     );
 
@@ -787,78 +685,7 @@ export default function HierarchyPanel() {
     const assetData = e.dataTransfer.getData('application/json');
     if (assetData) {
       try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'primitive_prefab' || asset.type === 'prefab' || asset.primitiveType || (asset.geometry && !asset.url)) {
-          useStore.getState().addObject({
-            id: `obj_${crypto.randomUUID()}`,
-            name: asset.name || 'Primitive Prefab',
-            type: 'mesh',
-            geometry: asset.geometry || 'box',
-            primitiveType: asset.primitiveType || 'custom',
-            position: [0, 1, 0],
-            rotation: [0, 0, 0],
-            scale: (Array.isArray(asset.scale) && asset.scale.length === 3 ? [asset.scale[0], asset.scale[1], asset.scale[2]] as [number, number, number] : [1, 1, 1]),
-            material: {
-              color: '#ffffff',
-              roughness: 0.5,
-              metalness: 0,
-              envMapIntensity: 1,
-              presetMap: 'none',
-              customMap: null,
-              ...asset.material,
-            },
-            parentId: null,
-          });
-        } else if (asset.type === 'model' || asset.type === 'scene') {
-          if (asset.url) {
-            const lower = (asset.name || asset.url || '').toLowerCase();
-            const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: modelType,
-              url: asset.url.startsWith('data:') ? asset.id : asset.url,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: (Array.isArray(asset.scale) && asset.scale.length === 3 ? [asset.scale[0], asset.scale[1], asset.scale[2]] as [number, number, number] : [1, 1, 1]),
-              parentId: null,
-            });
-          } else {
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: 'mesh',
-              geometry: asset.geometry || 'box',
-              primitiveType: asset.primitiveType || 'custom',
-              position: [0, 1, 0],
-              rotation: [0, 0, 0],
-              scale: (Array.isArray(asset.scale) && asset.scale.length === 3 ? [asset.scale[0], asset.scale[1], asset.scale[2]] as [number, number, number] : [1, 1, 1]),
-              material: {
-                color: '#ffffff',
-                roughness: 0.5,
-                metalness: 0,
-                envMapIntensity: 1,
-                presetMap: 'none',
-                customMap: null,
-                ...asset.material,
-              },
-              parentId: null,
-            });
-          }
-        } else if (asset.type === 'material') {
-          useStore.getState().addObject({
-            id: `obj_${crypto.randomUUID()}`,
-            name: `Box with ${asset.name}`,
-            type: 'mesh',
-            geometry: 'box',
-            primitiveType: 'custom',
-            position: [0, 1, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            material: { color: '#888888', roughness: 0.2, metalness: 0.8, envMapIntensity: 1 },
-            parentId: null,
-          });
-        }
+        useStore.getState().placeAsset(JSON.parse(assetData), null);
       } catch (err) {
         console.error('Failed to parse dropped asset data:', err);
       }
@@ -902,39 +729,22 @@ export default function HierarchyPanel() {
     e.stopPropagation();
     setIsStarterPlayerDragOver(false);
 
-    // Check if dropping an asset from bottom panel
+    // 1. Check if dropping external 3D model file directly from OS onto Starter Player
+    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+      const file = e.dataTransfer.files[0];
+      const lower = file.name.toLowerCase();
+      if (lower.endsWith('.glb') || lower.endsWith('.gltf') || lower.endsWith('.fbx') || lower.endsWith('.obj')) {
+        processImportedFile(file).then(asset => useStore.getState().placeAsset(asset, 'starter_player'))
+          .catch(() => toast.error('Could not import character model.'));
+        return;
+      }
+    }
+
+    // 2. Check if dropping an asset from bottom panel
     const assetData = e.dataTransfer.getData('application/json');
     if (assetData) {
       try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'model' || asset.type === 'scene') {
-          if (asset.url) {
-            const lower = (asset.name || asset.url || '').toLowerCase();
-            const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: modelType,
-              url: asset.url.startsWith('data:') ? asset.id : asset.url,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: [1, 1, 1],
-              parentId: 'starter_player',
-            });
-          }
-        } else if (asset.type === 'primitive' || asset.type === 'mesh' || asset.geometry) {
-          useStore.getState().addObject({
-            id: `obj_${crypto.randomUUID()}`,
-            name: asset.name || 'Player Mesh',
-            type: 'mesh',
-            geometry: asset.geometry || 'sphere',
-            position: [0, 1, 0],
-            rotation: [0, 0, 0],
-            scale: [1, 1, 1],
-            material: asset.material || { color: '#3b82f6', roughness: 0.3, metalness: 0.2, envMapIntensity: 1 },
-            parentId: 'starter_player',
-          });
-        }
+        useStore.getState().placeAsset(JSON.parse(assetData), 'starter_player');
       } catch (err) {
         console.error('Failed to parse dropped asset data:', err);
       }
@@ -944,55 +754,8 @@ export default function HierarchyPanel() {
     const draggedId = e.dataTransfer.getData('text/plain');
     if (draggedId) {
       setParent(draggedId, 'starter_player');
-    }
-  };
-
-  // --- AssetVault drop handlers ---
-  const handleAssetVaultDragOver = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.dataTransfer.dropEffect = 'move';
-    setIsAssetVaultDragOver(true);
-  };
-
-  const handleAssetVaultDragLeave = () => {
-    setIsAssetVaultDragOver(false);
-  };
-
-  const handleAssetVaultDrop = (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsAssetVaultDragOver(false);
-
-    // Check if dropping an asset from bottom panel (Content Browser)
-    const assetData = e.dataTransfer.getData('application/json');
-    if (assetData) {
-      try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'model' || asset.type === 'scene') {
-          if (asset.url) {
-            const lower = (asset.name || asset.url || '').toLowerCase();
-            const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: modelType,
-              url: asset.url.startsWith('data:') ? asset.id : asset.url,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: [1, 1, 1],
-              parentId: 'asset_vault',
-            });
-          }
-        }
-      } catch (err) {
-        console.error('Failed to parse dropped asset data:', err);
-      }
-      return;
-    }
-
-    const draggedId = e.dataTransfer.getData('text/plain');
-    if (draggedId) {
-      setParent(draggedId, 'asset_vault');
+      useStore.getState().setActivePlayerId(draggedId);
+      useStore.getState().selectObject(draggedId);
     }
   };
 
@@ -1016,23 +779,7 @@ export default function HierarchyPanel() {
     const assetData = e.dataTransfer.getData('application/json');
     if (assetData) {
       try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'model' || asset.type === 'scene') {
-          if (asset.url) {
-            const lower = (asset.name || asset.url || '').toLowerCase();
-            const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: modelType,
-              url: asset.url.startsWith('data:') ? asset.id : asset.url,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: [1, 1, 1],
-              parentId: 'lighting',
-            });
-          }
-        }
+        useStore.getState().placeAsset(JSON.parse(assetData), 'lighting');
       } catch (err) {
         console.error('Failed to parse dropped asset data:', err);
       }
@@ -1052,23 +799,7 @@ export default function HierarchyPanel() {
     const assetData = e.dataTransfer.getData('application/json');
     if (assetData) {
       try {
-        const asset = JSON.parse(assetData);
-        if (asset.type === 'model' || asset.type === 'scene') {
-          if (asset.url) {
-            const lower = (asset.name || asset.url || '').toLowerCase();
-            const modelType = lower.endsWith('.obj') ? 'obj' : (lower.endsWith('.fbx') ? 'fbx' : 'gltf');
-            useStore.getState().addObject({
-              id: `obj_${crypto.randomUUID()}`,
-              name: asset.name,
-              type: modelType,
-              url: asset.url.startsWith('data:') ? asset.id : asset.url,
-              position: [0, 0, 0],
-              rotation: [0, 0, 0],
-              scale: [1, 1, 1],
-              parentId: null,
-            });
-          }
-        }
+        useStore.getState().placeAsset(JSON.parse(assetData), null);
       } catch (err) {
         console.error('Failed to parse dropped asset data:', err);
       }
@@ -1225,17 +956,26 @@ export default function HierarchyPanel() {
           className={`group flex flex-col w-full mt-1 transition-colors duration-150 ${isStarterPlayerDragOver ? 'bg-violet-500/20 border-y border-violet-400/40' : ''}`}
         >
           <div
-            onClick={() => setStarterPlayerExpanded(!starterPlayerExpanded)}
-            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
+            onClick={() => {
+              const state = useStore.getState();
+              const player = state.objects.find(o => o.id === state.activePlayerId && o.parentId === 'starter_player' && o.type !== 'script')
+                ?? state.objects.find(o => o.parentId === 'starter_player' && o.type !== 'script');
+              if (player) state.selectObject(player.id);
+              else state.selectObject('player_settings');
+              setStarterPlayerExpanded(true);
+            }}
+            className={`flex items-center w-full cursor-pointer select-none transition-colors ${selectedIds.includes('player_settings') ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:text-white hover:bg-zinc-900/70'}`}
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
+              <button type="button" aria-label="Toggle Starter Player children" aria-expanded={starterPlayerExpanded}
+                onClick={e => { e.stopPropagation(); setStarterPlayerExpanded(!starterPlayerExpanded); }}
+                className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 shrink-0">
                 {starterPlayerExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
-              </div>
+              </button>
               <User size={14} className="text-violet-400" style={{ filter: 'drop-shadow(0 0 3px #8b5cf6)' }} />
               <span className="truncate text-[12px] font-medium">Starter Player</span>
               <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
@@ -1280,40 +1020,6 @@ export default function HierarchyPanel() {
           )}
         </div>
 
-        {/* Asset Vault Root Service Node */}
-        <div
-          onDragOver={handleAssetVaultDragOver}
-          onDragLeave={handleAssetVaultDragLeave}
-          onDrop={handleAssetVaultDrop}
-          className={`group flex flex-col w-full mt-1 transition-colors duration-150 ${isAssetVaultDragOver ? 'bg-purple-500/20 border-y border-purple-400/40' : ''}`}
-        >
-          <div
-            onClick={() => setAssetVaultExpanded(!assetVaultExpanded)}
-            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
-          >
-            <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
-                {assetVaultExpanded ? (
-                  <ChevronDown size={14} strokeWidth={2.5} />
-                ) : (
-                  <ChevronRight size={14} strokeWidth={2.5} />
-                )}
-              </div>
-              <Package size={14} className="text-purple-400" style={{ filter: 'drop-shadow(0 0 3px #a855f7)' }} />
-              <span className="truncate text-[12px] font-medium">Asset Vault</span>
-              <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>
-            </div>
-          </div>
-
-          {assetVaultExpanded && (
-            <div className="flex flex-col w-full">
-              {assetVaultChildren.map((obj) => (
-                <TreeItem key={obj.id} obj={obj} depth={1} />
-              ))}
-            </div>
-          )}
-        </div>
- 
         {/* Lighting Root Node */}
         <div
           onDragOver={handleLightingDragOver}
@@ -1322,22 +1028,26 @@ export default function HierarchyPanel() {
           className={`group flex flex-col w-full mt-1 transition-colors duration-150 ${isLightingDragOver ? 'bg-blue-500/20 border-y border-blue-400/50' : ''}`}
         >
           <div
-            onClick={() => setLightingExpanded(!lightingExpanded)}
+            onClick={() => {
+              useStore.getState().selectObject('lighting_settings');
+            }}
             onContextMenu={(e) => {
               e.preventDefault();
               e.stopPropagation();
               useStore.getState().openContextMenu(e.clientX, e.clientY, 'lighting', null);
             }}
-            className="flex items-center w-full cursor-pointer select-none text-zinc-300 hover:text-white hover:bg-zinc-900/70 transition-colors"
+            className={`flex items-center w-full cursor-pointer select-none transition-colors ${selectedIds.includes('lighting_settings') ? 'bg-blue-600 text-white' : 'text-zinc-300 hover:text-white hover:bg-zinc-900/70'}`}
           >
             <div style={{ paddingLeft: '4px' }} className="flex items-center gap-1.5 w-full py-[3px] pr-2">
-              <div className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 transition-colors shrink-0">
+              <button type="button" aria-label="Toggle Lighting children" aria-expanded={lightingExpanded}
+                onClick={e => { e.stopPropagation(); setLightingExpanded(!lightingExpanded); }}
+                className="w-[18px] h-[18px] flex items-center justify-center text-zinc-500 hover:text-zinc-200 shrink-0">
                 {lightingExpanded ? (
                   <ChevronDown size={14} strokeWidth={2.5} />
                 ) : (
                   <ChevronRight size={14} strokeWidth={2.5} />
                 )}
-              </div>
+              </button>
               <Sun size={14} className="text-amber-400 fill-amber-400/20" style={{ filter: 'drop-shadow(0 0 3px #f59e0b)' }} />
               <span className="truncate text-[12px] font-medium">Lighting</span>
               <span className="ml-auto text-[9px] font-mono uppercase tracking-wider text-zinc-400 bg-zinc-900/90 border border-zinc-800/80 px-1.5 py-0.5 rounded shadow-xs">service</span>

@@ -1,8 +1,11 @@
+import { createPortal } from 'react-dom';
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
+import { prefabLibrary, assetCategory, canSavePrefab } from '../store/prefabs';
 import * as React from 'react';
 import { useState, useMemo } from 'react';
-import { Folder, FileCode2, TerminalSquare, Image as ImageIcon, Box, Search, Upload, X, ChevronDown, Sparkles, Trash2, Copy } from 'lucide-react';
+import { Folder, TerminalSquare, Search, Upload, ChevronDown, Sparkles, Trash2, Copy, Boxes, Play, Square } from 'lucide-react';
 import { useAssetStore, processImportedFile } from '../store/useAssetStore';
-import { useStore } from '../store/useStore';
+import { useStore, isAnimationTarget } from '../store/useStore';
 import { useLogStore, initConsoleInterceptor } from '../store/useLogStore';
 import { toast } from '../store/useToastStore';
 import { AssetCard, AssetPreviewPortal } from './AssetCard';
@@ -25,9 +28,9 @@ export async function importFilesBatch(files: File[]): Promise<{ successCount: n
   }
 
   if (successCount === 1) {
-    toast.success(`Imported ${lastSuccessName} into My Assets`);
+    toast.success(`Imported ${lastSuccessName} into Content Browser`);
   } else if (successCount > 1) {
-    toast.success(`Imported ${successCount} assets into My Assets`);
+    toast.success(`Imported ${successCount} assets into Content Browser`);
   }
 
   if (failCount > 0) {
@@ -39,20 +42,41 @@ export async function importFilesBatch(files: File[]): Promise<{ successCount: n
 
 function BottomPanel(): React.JSX.Element {
   const [activeTab, setActiveTab] = useState('browser');
-  const [browserTab, setBrowserTab] = useState<'user' | 'system'>('user');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState(() => {
-    return localStorage.getItem('content_browser_category') || 'All';
+    const saved = localStorage.getItem('content_browser_category');
+    return saved && ['Models','Textures','Materials','Scripts','Audio','Animations','Prefabs','Scenes'].includes(saved) ? saved : 'All';
   });
-  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const [menu, setMenu] = useState<DOMRect | null>(null);
+  React.useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    window.addEventListener('resize', close);
+    const off = registerShortcutContext('menu', event => {
+      if (event.key === 'Escape') close();
+    });
+    return () => { off(); window.removeEventListener('resize', close); };
+  }, [menu]);
 
-  const { assets, addAsset, deleteAsset, isLoading, error } = useAssetStore();
-  const openScript = useStore((s) => s.openScript);
-  const { objects, selectedIds, activeTool, setActiveTool, toggleBottomPanel, isPickingAsset, setIsPickingAsset, setActivePickerTarget, activePickerTarget } = useStore();
+  const { assets, deleteAsset, error } = useAssetStore();
+  const state = useStore();
+  const { objects, projectPrefabs, modelAnimations, hierarchyAnimationPreview, openScript } = state;
+  const templates = useMemo(() => prefabLibrary({ projectPrefabs }), [projectPrefabs]);
+  const clips = useMemo(() => objects.flatMap(o => {
+    const names = new Set([...(modelAnimations[o.id] ?? []), ...(o.availableAnimations ?? []), ...Object.keys(o.customAnimations ?? {})]);
+    if (!names.size || !isAnimationTarget(o, objects)) return [];
+    return [...names].filter(n => n && n !== 'None').map(name => ({ type: 'clip' as const, id: o.id, name, model: o.name }));
+  }), [objects, modelAnimations]);
+  const selected = state.selectedIds.length === 1 && objects.find(o => o.id === state.selectedIds[0]);
+  const savePrefab = (id: string) => {
+    if (state.savePrefab(id)) {
+      setSearchQuery('');
+      handleCategoryChange('Prefabs');
+    }
+  };
+
+  const { toggleBottomPanel, isPickingAsset, setIsPickingAsset, setActivePickerTarget, activePickerTarget } = state;
   const { handleMouseDown, handleDoubleClick } = usePanelResizer({ defaultHeight: 240, minHeight: 120 });
-
-  const selectedId = selectedIds[0] || null;
-  const selectedObj = objects.find((o) => o.id === selectedId);
 
   // Categories list with Tailwind background and text colors
   const categories = [
@@ -61,6 +85,7 @@ function BottomPanel(): React.JSX.Element {
     { name: 'Textures', color: 'bg-orange-500', text: 'text-orange-400' },
     { name: 'Materials', color: 'bg-violet-500', text: 'text-violet-400' },
     { name: 'Scripts', color: 'bg-emerald-500', text: 'text-emerald-400' },
+    { name: 'Animations', color: 'bg-purple-500', text: 'text-purple-400' },
     { name: 'Audio', color: 'bg-amber-500', text: 'text-amber-400' },
     { name: 'Prefabs', color: 'bg-rose-500', text: 'text-rose-400' },
     { name: 'Scenes', color: 'bg-teal-500', text: 'text-teal-400' },
@@ -69,9 +94,17 @@ function BottomPanel(): React.JSX.Element {
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category);
     localStorage.setItem('content_browser_category', category);
-    setIsCategoryMenuOpen(false);
+    setMenu(null);
   };
 
+
+  React.useEffect(() => {
+    if (isPickingAsset) {
+      setActiveTab('browser');
+      setSearchQuery('');
+      setSelectedCategory('All');
+    }
+  }, [isPickingAsset]);
 
   const tabs = [
     { id: 'browser', label: 'Content Browser', icon: Folder },
@@ -91,7 +124,7 @@ function BottomPanel(): React.JSX.Element {
         className="absolute top-0 left-0 right-0 h-3 cursor-row-resize bg-transparent hover:bg-blue-500/20 hover:border-t hover:border-blue-500/50 transition-all z-[60]"
         title="Drag to resize timeline, double-click to toggle minimized state"
       />
-      <div className="bg-zinc-950/90 border-b border-zinc-800/80 flex justify-between items-center px-3 py-2 shrink-0 backdrop-blur-md">
+      <div className="relative z-50 bg-zinc-950/90 border-b border-zinc-800/80 flex flex-wrap gap-1 justify-between items-center px-3 py-2 shrink-0 backdrop-blur-md">
         <div className="flex items-center gap-1.5">
           {tabs.map((tab) => {
             const isActive = activeTab === tab.id;
@@ -115,35 +148,20 @@ function BottomPanel(): React.JSX.Element {
           })}
         </div>
 
-        <div className="flex gap-2.5 text-zinc-400 items-center">
+        <div className="flex flex-wrap gap-2.5 text-zinc-400 items-center">
           {activeTab === 'browser' && (
             <>
-              {/* Dual-Tab Navigation */}
-              <div className="flex bg-zinc-900 border border-zinc-800 p-[2px] rounded-lg h-[26px] items-center mr-1 shadow-inner">
-                <button
-                  type="button"
-                  onClick={() => setBrowserTab('user')}
-                  className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wide transition-all cursor-pointer h-full border-none ${
-                    browserTab === 'user' ? 'bg-blue-600 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200 bg-transparent'
-                  }`}
-                >
-                  📁 My Assets
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setBrowserTab('system')}
-                  className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-mono font-bold tracking-wide transition-all cursor-pointer h-full border-none ${
-                    browserTab === 'system' ? 'bg-blue-600 text-white shadow-xs' : 'text-zinc-400 hover:text-zinc-200 bg-transparent'
-                  }`}
-                >
-                  📦 Starter Content
-                </button>
-              </div>
-
+              {!isPickingAsset && <button type="button" disabled={state.isPlaying || !selected || !canSavePrefab(selected)}
+                title="Save a copy of the selected object and its children as a prefab"
+                onClick={() => savePrefab(state.selectedIds[0])}
+                className="flex items-center gap-1 text-[11px] text-rose-300 disabled:text-zinc-500 hover:text-rose-200">
+                <Boxes size={14} /> Save Prefab
+              </button>}
               {/* Category Dropdown Selector */}
               <div className="relative">
                 <button
-                  onClick={() => setIsCategoryMenuOpen(!isCategoryMenuOpen)}
+                  aria-expanded={!!menu}
+                  onClick={e => setMenu(e.currentTarget.getBoundingClientRect())}
                   className="flex items-center gap-1.5 text-[10px] font-mono font-medium text-zinc-300 hover:text-white bg-zinc-900 hover:bg-zinc-800/80 border border-zinc-800 hover:border-zinc-700 px-2.5 py-1 rounded-lg transition-colors cursor-pointer shadow-xs"
                 >
                   <span className="text-zinc-500">Category:</span>
@@ -153,13 +171,13 @@ function BottomPanel(): React.JSX.Element {
                   <span className="w-1.5 h-1.5 rounded-full bg-current"></span>
                 </button>
 
-                {isCategoryMenuOpen && (
+                {menu && createPortal(
                   <>
                     <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setIsCategoryMenuOpen(false)}
+                      className="fixed inset-0 z-[9000]"
+                      onClick={() => setMenu(null)}
                     />
-                    <div className="absolute right-0 top-full mt-1.5 w-40 bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl py-1.5 z-50 animate-in fade-in slide-in-from-top-2 duration-150 backdrop-blur-md">
+                    <div style={{left: Math.max(4, menu.right - 160), bottom: window.innerHeight - menu.top + 4, maxHeight: menu.top - 8}} className="fixed w-40 overflow-y-auto bg-zinc-900 border border-zinc-800 rounded-xl shadow-2xl py-1.5 z-[9001] animate-in fade-in slide-in-from-top-2 duration-150 backdrop-blur-md">
                       {categories.map((cat) => {
                         const isSelected = selectedCategory === cat.name;
                         return (
@@ -181,7 +199,7 @@ function BottomPanel(): React.JSX.Element {
                         );
                       })}
                     </div>
-                  </>
+                  </>, document.body
                 )}
               </div>
 
@@ -205,14 +223,14 @@ function BottomPanel(): React.JSX.Element {
                 id="asset-upload"
                 type="file"
                 multiple
-                accept=".glb,.gltf,.png,.PNG,.jpg,.JPG,.jpeg,.JPEG,.webp,.WEBP,.ktx2,.KTX2,.basis,.BASIS,.js,.ts,.mp3,.wav,.ogg"
+                accept=".glb,.gltf,.fbx,.obj,.png,.PNG,.jpg,.JPG,.jpeg,.JPEG,.webp,.WEBP,.ktx2,.KTX2,.basis,.BASIS,.js,.ts,.mp3,.wav,.ogg"
                 className="hidden"
                 onChange={async (e) => {
                   const fileList = e.target.files;
                   if (fileList && fileList.length > 0) {
-                    setBrowserTab('user');
                     const files = Array.from(fileList);
-                    await importFilesBatch(files);
+                    const result = await importFilesBatch(files);
+                    if (result.successCount) { setSearchQuery(''); handleCategoryChange('All'); }
                     // Reset the input so the same file can be uploaded again if needed
                     e.target.value = '';
                   }
@@ -273,139 +291,103 @@ function BottomPanel(): React.JSX.Element {
         )}
         {activeTab === 'browser' && (
           <div 
+            aria-label="Project assets"
             onDragOver={(e) => {
               e.preventDefault();
               e.dataTransfer.dropEffect = 'copy';
             }}
             onDrop={async (e) => {
               e.preventDefault();
+              const id = e.dataTransfer.getData('application/x-stellar-object');
+              if (id && !isPickingAsset) return savePrefab(id);
               if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
-                setBrowserTab('user');
                 const files = Array.from(e.dataTransfer.files);
-                await importFilesBatch(files);
+                const result = await importFilesBatch(files);
+                if (result.successCount) { setSearchQuery(''); handleCategoryChange('All'); }
               }
             }}
             className={`grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-4 p-5 relative min-h-[140px] ${isPickingAsset ? 'pt-3' : ''}`}
           >
-            {isLoading ? (
-              <div className="text-text-secondary text-xs">Loading assets...</div>
-            ) : error ? (
-              <div className="text-red-400 text-xs">Error: {error}</div>
-            ) : (() => {
-              const filtered = assets.filter((asset) => {
-                const assetSource = asset.source || 'system';
-                if (assetSource !== browserTab) return false;
-
-                const assetCat = asset.category || (
-                  asset.type === 'model' ? 'Models' :
-                  asset.type === 'image' ? 'Textures' :
-                  asset.type === 'material' ? 'Materials' :
-                  asset.type === 'script' ? 'Scripts' :
-                  asset.type === 'scene' ? 'Scenes' :
-                  asset.type === 'audio' ? 'Audio' :
-                  asset.type === 'prefab' ? 'Prefabs' : 'Models'
-                );
+            {error && <div className="col-span-full text-red-400 text-xs">{error}</div>}
+            {(() => {
+              const collection = isPickingAsset ? assets : [...assets, ...templates, ...clips];
+              const filtered = collection.filter(asset => {
+                const assetCat = asset.type === 'clip' ? 'Animations' : asset.type === 'template' ? 'Prefabs' : assetCategory(asset);
                 const matchesCategory = selectedCategory === 'All' || assetCat === selectedCategory;
-                const matchesSearch = asset.name.toLowerCase().includes(searchQuery.toLowerCase());
+                const owner = asset.type === 'clip' ? asset.model : asset.type === 'template' ? asset.sceneName : '';
+                const matchesSearch = (asset.name + ' ' + owner).toLowerCase().includes(searchQuery.trim().toLowerCase());
                 return matchesCategory && matchesSearch;
               });
 
-              if (browserTab === 'user') {
-                filtered.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
-              }
+              filtered.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
 
               if (filtered.length === 0) {
-                if (browserTab === 'user') {
+                if (selectedCategory === 'Prefabs' && !searchQuery) return (
+                  <p className="col-span-full text-center text-xs text-zinc-400 py-6">Drag an object here from Explorer or select it and click Save Prefab.</p>
+                );
+                if (selectedCategory === 'Animations' && !searchQuery) return (
+                  <p className="col-span-full text-center text-xs text-zinc-400 py-6">Place an animated model in this scene to preview its clips.</p>
+                );
+                if (collection.length === 0) {
                   return (
                     <div className="col-span-full flex flex-col items-center justify-center py-12 text-center select-none animate-in fade-in duration-200">
                       <div className="w-12 h-12 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center mb-3 shadow-inner">
                         <Folder className="w-6 h-6 text-blue-400 opacity-80" />
                       </div>
-                      <span className="text-zinc-200 text-xs font-semibold font-mono tracking-wide">No custom assets found</span>
+                      <span className="text-zinc-200 text-xs font-semibold font-mono tracking-wide">No project assets yet</span>
                       <p className="text-[11px] text-zinc-500 mt-1 max-w-sm">
-                        Drag & drop 3D models, textures, or audio directly here, or click <span className="text-blue-400 font-semibold">Import</span>!
+                        Import files or drag an Explorer object here to save a prefab.
                       </p>
+                      <button type="button" onClick={() => document.getElementById('asset-upload')?.click()}
+                        className="mt-3 flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-xs text-white hover:bg-blue-500 cursor-pointer">
+                        <Upload size={14} /> Import Assets
+                      </button>
                     </div>
                   );
                 }
                 return (
                   <div className="col-span-full flex flex-col items-center justify-center py-12 text-center select-none animate-in fade-in duration-200">
-                    <span className="text-zinc-500 text-xs font-mono">No starter assets match this category or search filter.</span>
+                    <span className="text-zinc-500 text-xs font-mono">No project assets match this category or search. Try another filter.</span>
                   </div>
                 );
               }
 
-              return filtered.map((asset) => (
-                <AssetCard
-                  key={asset.id}
-                  asset={asset}
-                  onDelete={deleteAsset}
-                  onDoubleClick={(a) => {
-                    if (a.type === 'script') {
-                      openScript(a.id);
-                    } else if (a.type === 'model' || a.type === 'scene') {
-                      const selectedId = useStore.getState().selectedIds[0] || null;
-                      const selectedObj = useStore.getState().objects.find((o) => o.id === selectedId);
-                      // Never auto-insert into the starter_player system folder
-                      let parentId: string | null = null;
-                      if (selectedObj) {
-                        if (selectedObj.type === 'group' && selectedObj.id !== 'starter_player') {
-                          parentId = selectedObj.id;
-                        } else if (selectedObj.parentId && selectedObj.parentId !== 'starter_player') {
-                          parentId = selectedObj.parentId;
-                        }
-                      }
-                      if (a.url) {
-                        useStore.getState().addObject({
-                          id: `obj_${crypto.randomUUID()}`,
-                          name: a.name,
-                          type: 'gltf',
-                          url: a.url,
-                          position: [0, 0, 0],
-                          rotation: [0, 0, 0],
-                          scale: [1, 1, 1],
-                          parentId: parentId,
-                        });
-                      } else {
-                        useStore.getState().addObject({
-                          id: `obj_${crypto.randomUUID()}`,
-                          name: a.name,
-                          type: 'mesh',
-                          geometry: 'box',
-                          position: [0, 1, 0],
-                          rotation: [0, 0, 0],
-                          scale: [1, 1, 1],
-                          material: { color: '#ffffff', roughness: 0.5, metalness: 0, envMapIntensity: 1 },
-                          parentId: parentId,
-                        });
-                      }
-                    } else if (a.type === 'material') {
-                      const selectedId = useStore.getState().selectedIds[0] || null;
-                      const selectedObj = useStore.getState().objects.find((o) => o.id === selectedId);
-                      // Never auto-insert into the starter_player system folder
-                      let parentId: string | null = null;
-                      if (selectedObj) {
-                        if (selectedObj.type === 'group' && selectedObj.id !== 'starter_player') {
-                          parentId = selectedObj.id;
-                        } else if (selectedObj.parentId && selectedObj.parentId !== 'starter_player') {
-                          parentId = selectedObj.parentId;
-                        }
-                      }
-                      useStore.getState().addObject({
-                        id: `obj_${crypto.randomUUID()}`,
-                        name: `Box with ${a.name}`,
-                        type: 'mesh',
-                        geometry: 'box',
-                        position: [0, 1, 0],
-                        rotation: [0, 0, 0],
-                        scale: [1, 1, 1],
-                        material: { color: '#888888', roughness: 0.2, metalness: 0.8, envMapIntensity: 1 },
-                        parentId: parentId,
-                      });
-                    }
-                  }}
-                />
-              ));
+              const card = 'w-24 h-28 flex flex-col justify-center items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-900 hover:border-blue-500 text-[11px] text-zinc-200';
+              return filtered.map(asset => {
+                if (asset.type === 'clip') {
+                  const playing = hierarchyAnimationPreview?.objectId === asset.id && hierarchyAnimationPreview.clipName === asset.name;
+                  return <button key={JSON.stringify(['clip',asset.id,asset.name])} className={card} disabled={state.isPlaying}
+                    aria-pressed={playing} title={asset.model + ' · ' + asset.name}
+                    onClick={() => {
+                      state.selectObject(asset.id);
+                      state.toggleHierarchyAnimationPreview(asset.id, asset.name);
+                    }}>
+                    {playing ? <Square size={18} className="text-purple-300" /> : <Play size={18} className="text-purple-300" />}
+                    <span className="max-w-full px-1 truncate">{asset.name}</span>
+                    <span className="max-w-full px-1 truncate text-zinc-400">{asset.model}</span>
+                  </button>;
+                }
+                if (asset.type === 'template') {
+                  return <div key={JSON.stringify(['template',asset.sceneId,asset.id])} className={card + ' relative group'}>
+                    <button draggable disabled={state.isPlaying} className="w-full h-full flex flex-col justify-center items-center gap-1"
+                      title={'Insert ' + asset.name + ' · ' + asset.sceneName}
+                      onDragStart={e => e.dataTransfer.setData('application/json', JSON.stringify(asset))}
+                      onClick={() => state.placeAsset(asset)}>
+                      <Boxes size={22} className="text-rose-300" />
+                      <span className="max-w-full px-1 truncate">{asset.name}</span>
+                      <span className="max-w-full px-1 truncate text-zinc-400">{asset.sceneName}</span>
+                      <span className="text-[9px] text-rose-300">PREFAB</span>
+                    </button>
+                    {!state.isPlaying && <button title={'Delete prefab ' + asset.name}
+                      className="absolute top-1 right-1 p-1 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-red-400"
+                      onClick={() => { if (confirm('Delete prefab “' + asset.name + '”? Placed copies will stay in the scene.')) state.deletePrefab(asset.sceneId, asset.id); }}>
+                      <Trash2 size={12} />
+                    </button>}
+                  </div>;
+                }
+                return <AssetCard key={asset.id} asset={asset} onDelete={deleteAsset}
+                  onDoubleClick={a => a.type === 'script' ? openScript(a.id) : state.placeAsset(a)} />;
+              });
             })()}
           </div>
         )}
@@ -428,22 +410,22 @@ function AiGeneratorTab() {
   const { meshyApiKey, setMeshyApiKey, aiGenerationTasks, generateAiAsset } = useStore();
   const [prompt, setPrompt] = useState('');
   const [artStyle, setArtStyle] = useState<'realistic' | 'stylized'>('stylized');
-  const [apiKeyInput, setApiKeyInput] = useState(meshyApiKey === 'msy_dummy_api_key_for_test_mode_12345678' ? '' : meshyApiKey);
+  const [apiKeyInput, setApiKeyInput] = useState(meshyApiKey);
   const [showKeyConfig, setShowKeyConfig] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!prompt.trim()) return;
+    if (needsKey || !prompt.trim()) return;
     await generateAiAsset(prompt.trim(), artStyle);
     setPrompt('');
   };
 
   const handleSaveKey = () => {
-    setMeshyApiKey(apiKeyInput.trim() || 'msy_dummy_api_key_for_test_mode_12345678');
+    setMeshyApiKey(apiKeyInput.trim());
     setShowKeyConfig(false);
   };
 
-  const isMockMode = !meshyApiKey || meshyApiKey.startsWith('msy_dummy_') || meshyApiKey === 'empty';
+  const needsKey = !meshyApiKey;
 
   return (
     <div className="flex-1 flex gap-6 p-4 h-full min-h-0 text-zinc-100 overflow-hidden bg-[#0d0f12]">
@@ -455,7 +437,7 @@ function AiGeneratorTab() {
             AI 3D Generator
           </h3>
           <button
-            onClick={() => setShowKeyConfig(!showKeyConfig)}
+            onClick={() => { setApiKeyInput(meshyApiKey); setShowKeyConfig(!showKeyConfig); }}
             className="text-[10px] font-mono text-blue-400 hover:text-blue-300 hover:underline cursor-pointer border-none bg-transparent"
           >
             {showKeyConfig ? 'Cancel' : 'API Config'}
@@ -473,7 +455,7 @@ function AiGeneratorTab() {
               className="bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40"
             />
             <p className="text-[9px] text-zinc-500 leading-normal">
-              Leave blank to run in <b className="text-zinc-300">Mock Mode</b> (uses local geometry presets without consuming credits).
+              Generation uses Meshy credits. Clear the key to disable it.
             </p>
             <button
               onClick={handleSaveKey}
@@ -486,12 +468,12 @@ function AiGeneratorTab() {
           <form onSubmit={handleSubmit} className="flex flex-col gap-2.5 flex-1 min-h-0">
             {/* Mode Banner */}
             <div className={`px-2.5 py-1.5 rounded-lg border text-[9px] font-mono flex items-center gap-2 ${
-              isMockMode 
+              needsKey
                 ? 'bg-amber-500/10 border-amber-500/20 text-amber-300' 
                 : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
             }`}>
-              <div className={`w-1.5 h-1.5 rounded-full ${isMockMode ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
-              <span>{isMockMode ? 'Running in Mock Mode' : 'Meshy API Connected'}</span>
+              <div className={`w-1.5 h-1.5 rounded-full ${needsKey ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}`} />
+              <span>{needsKey ? 'Meshy key required — open API Config' : 'Meshy key saved · unverified'}</span>
             </div>
 
             {/* Prompt input */}
@@ -521,11 +503,11 @@ function AiGeneratorTab() {
 
             <button
               type="submit"
-              disabled={!prompt.trim()}
+              disabled={needsKey || !prompt.trim()}
               className="mt-auto bg-blue-600 hover:bg-blue-500 disabled:opacity-40 disabled:hover:bg-blue-600 text-white font-semibold py-2 px-3 rounded-lg text-xs transition-all shadow-[0_0_12px_rgba(59,130,246,0.3)] active:scale-95 cursor-pointer flex items-center justify-center gap-2 border-none"
             >
               <Sparkles size={13} className="fill-current text-white" />
-              <span>Generate 3D Asset</span>
+              <span>Generate 3D Asset (uses credits)</span>
             </button>
           </form>
         )}
@@ -609,7 +591,7 @@ function AiGeneratorTab() {
                     <div className="flex items-center justify-between gap-4 bg-blue-950/30 border border-blue-500/20 px-3 py-2 rounded-lg text-[10px] text-blue-200">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <span className="text-xs">✨</span>
-                        <span className="truncate text-[10px] font-mono">{task.stage === 'rigging' ? 'Model Successfully Rigged & Replaced!' : 'Ingested into Assets & Spawned on Stage!'}</span>
+                        <span className="truncate text-[10px] font-mono">{task.stage === 'rigging' ? 'Rigged model linked to target' : 'Model URL added to assets and scene'}</span>
                       </div>
                       <button
                         onClick={() => {

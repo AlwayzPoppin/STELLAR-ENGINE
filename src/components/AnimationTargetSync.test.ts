@@ -28,6 +28,8 @@ describe('Animation Target Model & Viewport Selection Synchronization', () => {
       ],
       selectedIds: [],
       animationTargetId: null,
+      timelineOwner: null,
+      timelineDrafts: {},
       workspaceMode: 'animation',
       activeClonedScene: null,
       activeSkeleton: [],
@@ -73,6 +75,43 @@ describe('Animation Target Model & Viewport Selection Synchronization', () => {
     const state = useStore.getState();
     expect(state.workspaceMode).toBe('animation');
     expect(state.animationTargetId).toBe('cube_1');
+  });
+
+  it('rejects scripts, ground, service groups and nested vault templates through every entry point', () => {
+    const state = useStore.getState();
+    const invalid = [
+      { ...state.objects[0], type: 'script' as const, id: 'code' },
+      { ...state.objects[0], id: 'obj_3', geometry: 'plane' },
+      { ...state.objects[0], type: 'group' as const, id: 'folder', parentId: 'asset_vault' },
+      { ...state.objects[1], id: 'template', parentId: 'folder' },
+    ];
+    useStore.setState({ objects: [...state.objects, ...invalid] });
+    for (const obj of invalid) {
+      state.setWorkspaceMode('level');
+      state.selectObject(obj.id);
+      state.setWorkspaceMode('animation');
+      expect(useStore.getState().animationTargetId).toBeNull();
+      state.setAnimationTargetId(obj.id);
+      expect(useStore.getState().animationTargetId).toBeNull();
+      state.setSelectedIds([obj.id]);
+      expect(useStore.getState().animationTargetId).toBeNull();
+    }
+  });
+
+  it('keeps timeline edits on their owner across target changes and undo', () => {
+    const state = useStore.getState();
+    state.setAnimationTargetId('cube_1');
+    useStore.temporal.getState().clear();
+    state.setTracks([{ boneName: 'Arm', property: 'position', keyframes: {} }]);
+    state.setAnimationTargetId('char_gltf');
+    expect(useStore.getState().tracks).toEqual([]);
+    expect(useStore.temporal.getState().pastStates).toHaveLength(1);
+    state.undo();
+    expect(useStore.getState().animationTargetId).toBe('cube_1');
+    expect(useStore.getState().tracks).toEqual([]);
+    state.redo();
+    state.setAnimationTargetId('cube_1');
+    expect(useStore.getState().tracks[0].boneName).toBe('Arm');
   });
 
   it('should support adding a root bone to an unrigged object and creating animation tracks', () => {

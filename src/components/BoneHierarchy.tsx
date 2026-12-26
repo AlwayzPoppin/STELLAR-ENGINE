@@ -1,8 +1,9 @@
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
 import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { useStore, BoneNode } from '../store/useStore';
+import { useStore, animationTarget, BoneNode } from '../store/useStore';
 import { toast } from '../store/useToastStore';
 import { FACIAL_LANDMARKS } from '../utils/FacialLandmarks';
-import { ChevronDown, ChevronRight, Search, Target, FolderTree, Folder, Eye, EyeOff, Plus, Trash2, PenLine, Copy, Sparkles, Smile } from 'lucide-react';
+import { ChevronDown, ChevronRight, Search, Target, FolderTree, Folder, Eye, EyeOff, Plus, Trash2, PenLine, Copy, Smile } from 'lucide-react';
 
 // ─── Bone Context Menu ───────────────────────────────────────────────────────
 interface BoneContextMenuProps {
@@ -28,10 +29,10 @@ function BoneContextMenu({ x, y, boneName, onClose }: BoneContextMenuProps) {
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleEsc);
+    const off = registerShortcutContext('menu', handleEsc);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleEsc);
+      off();
     };
   }, [onClose]);
 
@@ -107,6 +108,7 @@ const BoneTreeItem = React.memo(function BoneTreeItem({ node, depth, searchQuery
   const setSelectedBoneId = useStore((s) => s.setSelectedBoneId);
   const [isExpanded, setIsExpanded] = useState(true);
 
+  const rigging = useStore(s => s.animationMode === 'rig');
   const isSelected = selectedBoneId === node.id;
   const isVirtualFolder = (node as any).isVirtualFolder;
 
@@ -145,7 +147,7 @@ const BoneTreeItem = React.memo(function BoneTreeItem({ node, depth, searchQuery
   };
 
   const handleRightClick = (e: React.MouseEvent) => {
-    if (isVirtualFolder) return;
+    if (isVirtualFolder || !rigging) return;
     e.preventDefault();
     e.stopPropagation();
     onContextMenu(e, node.id);
@@ -200,7 +202,7 @@ const BoneTreeItem = React.memo(function BoneTreeItem({ node, depth, searchQuery
           </span>
 
           {/* Quick add child button on hover */}
-          {!isVirtualFolder && (
+          {rigging && !isVirtualFolder && (
             <button
               onClick={(e) => {
                 e.stopPropagation();
@@ -288,8 +290,8 @@ export default function BoneHierarchy() {
   const setSelectedBoneId = useStore((s) => s.setSelectedBoneId);
   const riggingSymmetry = useStore((s) => s.riggingSymmetry);
   const setRiggingSymmetry = useStore((s) => s.setRiggingSymmetry);
-  const objects = useStore((s) => s.objects);
-  const selectedIds = useStore((s) => s.selectedIds);
+  const mode = useStore(s => s.animationMode);
+  const rigging = mode === 'rig';
   const modelAnimations = useStore((s) => s.modelAnimations);
   const animationTargetId = useStore((s) => s.animationTargetId);
   const isSkeletonUnbound = useStore((s) => s.isSkeletonUnbound);
@@ -303,23 +305,7 @@ export default function BoneHierarchy() {
   const [hideFingers, setHideFingers] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ x: number; y: number; boneName: string } | null>(null);
 
-  const targetObj = useMemo(() => {
-    if (animationTargetId) {
-      const found = objects.find((o) => o.id === animationTargetId);
-      if (found) return found;
-    }
-    if (selectedIds.length === 1) {
-      const found = objects.find((o) => o.id === selectedIds[0]);
-      if (found) return found;
-    }
-    return objects.find(
-      (o) =>
-        ['mesh', 'gltf', 'obj', 'fbx', 'csg', 'group'].includes(o.type) &&
-        !o.id.startsWith('obj_sun') &&
-        !o.id.startsWith('obj_moon')
-    );
-  }, [objects, animationTargetId, selectedIds]);
-
+  const targetObj = useStore(animationTarget);
   const targetId = targetObj?.id || null;
 
   const activeAnimation = useMemo(() => {
@@ -340,6 +326,8 @@ export default function BoneHierarchy() {
 
   const toggleSidebar = useStore((s) => s.toggleSidebar);
 
+  useEffect(() => setContextMenu(null), [mode, animationTargetId]);
+
   const handleBoneContextMenu = (e: React.MouseEvent, boneName: string) => {
     setContextMenu({ x: e.clientX, y: e.clientY, boneName });
   };
@@ -351,7 +339,7 @@ export default function BoneHierarchy() {
       className="flex flex-col h-full overflow-hidden select-none bg-[#0d0f12] border-r border-zinc-800/80"
     >
       {/* Title block */}
-      <div className="flex items-center justify-between px-3.5 py-2.5 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
+      <div className="flex flex-wrap gap-1 items-center justify-between px-3 py-2 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur-md shrink-0">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_rgba(217,70,239,0.9)]" />
           <FolderTree size={13} className="text-fuchsia-400" />
@@ -360,7 +348,7 @@ export default function BoneHierarchy() {
           </span>
         </div>
         <div className="flex items-center gap-1.5">
-          {/* Quick toggle fingers */}
+          {activeSkeleton.length > 0 && (
           <button
             onClick={() => setHideFingers(!hideFingers)}
             className={`p-1 px-2 rounded-md text-[9px] font-mono font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
@@ -372,9 +360,9 @@ export default function BoneHierarchy() {
           >
             {hideFingers ? <EyeOff size={10} /> : <Eye size={10} />}
             <span>Fingers</span>
-          </button>
-          
-          {/* Symmetrical rigging toggle */}
+          </button>)}
+
+          {rigging && activeSkeleton.length > 0 && (
           <button
             onClick={() => setRiggingSymmetry(!riggingSymmetry)}
             className={`p-1 px-2 rounded-md text-[9px] font-mono font-bold uppercase border transition-all cursor-pointer flex items-center gap-1 ${
@@ -400,8 +388,7 @@ export default function BoneHierarchy() {
               <path d="M12 5l7 7-7 7"></path>
             </svg>
             <span>Symmetry</span>
-          </button>
-          
+          </button>)}
           <button
             onClick={toggleSidebar}
             className="p-1 hover:bg-zinc-800 rounded-md text-zinc-400 hover:text-white transition-colors cursor-pointer flex items-center justify-center"
@@ -427,7 +414,7 @@ export default function BoneHierarchy() {
       </div>
 
       {/* Rest Pose Rigging controls */}
-      {activeClonedScene && (
+      {rigging && activeClonedScene && (
         <div className="p-2 border-b border-border bg-neutral-900/20 flex flex-col gap-1.5 shrink-0">
           <div className="text-[9px] font-bold text-neutral-500 uppercase tracking-wider font-mono">Rest Pose Rigging</div>
           <div className="flex gap-2">
@@ -471,7 +458,7 @@ export default function BoneHierarchy() {
       {/* Hierarchy tree */}
       <div className="flex-1 overflow-y-auto py-1 outline-none">
         {/* Animations List Section */}
-        {clips.length > 0 && (
+        {!rigging && clips.length > 0 && (
           <div className="border-b border-border/40 pb-2 mb-2">
             <div
               onClick={() => setAnimationsExpanded(!animationsExpanded)}
@@ -560,7 +547,7 @@ export default function BoneHierarchy() {
         )}
 
         {/* Facial Control Points & Rig Section */}
-        {(targetObj?.hasFacialRig || Object.keys(facialWizardState.placedLandmarks).length > 0 || targetObj?.userData?.facialLandmarks) && (
+        {mode === 'expressions' && (targetObj?.hasFacialRig || Object.keys(facialWizardState.placedLandmarks).length > 0 || targetObj?.userData?.facialLandmarks) && (
           <div className="border-b border-border/40 pb-2 mb-2">
             <div
               onClick={() => setFacialExpanded(!facialExpanded)}
@@ -640,49 +627,12 @@ export default function BoneHierarchy() {
             <p className="text-[10px] text-text-secondary">Click on any facial control point above to select and animate it on the timeline.</p>
           </div>
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center text-center p-6 text-neutral-400 text-xs gap-3 bg-[#13131c]/60 rounded-xl border border-neutral-800/60 m-3 shadow-inner">
-            <div className="w-10 h-10 rounded-full bg-fuchsia-500/10 border border-fuchsia-500/30 flex items-center justify-center text-fuchsia-400 shadow-[0_0_12px_rgba(217,70,239,0.15)]">
-              <FolderTree size={18} />
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="font-bold text-white text-xs tracking-wide">No Skeleton Bones Detected</span>
-              <span className="text-[10px] text-neutral-400 max-w-[220px] leading-relaxed font-mono">
-                {targetObj
-                  ? `"${targetObj.name}" does not have a skeleton. Add a root bone or generate a basic rig to start animating.`
-                  : 'Select an object or model in the scene to inspect and manipulate its bone hierarchy.'}
-              </span>
-            </div>
-
-            {targetObj && (
-              <div className="flex flex-col gap-2 w-full mt-2">
-                <button
-                  onClick={() => {
-                    const name = prompt('Root bone name:', 'Root');
-                    if (name && name.trim()) {
-                      useStore.getState().addRootBoneToRig(targetObj.id, name.trim());
-                    }
-                  }}
-                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-fuchsia-600 hover:bg-fuchsia-500 text-white text-[11px] font-bold uppercase rounded shadow-md transition-colors cursor-pointer"
-                >
-                  <Plus size={13} />
-                  Add Root Bone
-                </button>
-                <button
-                  onClick={() => {
-                    useStore.getState().generateBasicRig(targetObj.id);
-                  }}
-                  className="w-full flex items-center justify-center gap-1.5 py-2 px-3 bg-neutral-800 hover:bg-neutral-700 text-neutral-200 border border-neutral-700 text-[11px] font-bold uppercase rounded transition-colors cursor-pointer"
-                >
-                  <Sparkles size={13} className="text-amber-400" />
-                  Auto-Rig Basic Skeleton
-                </button>
-              </div>
-            )}
-          </div>
+          <p className="p-4 text-xs text-zinc-400">{!targetObj ? 'Choose an animation target to view its bones and clips.'
+            : rigging ? 'Use Quick Rigging to create a skeleton.' : 'No bones on this model.'}</p>
         )}
       </div>
 
-      {/* Footer with Add Bone + Clear selection */}
+      {rigging && activeSkeleton.length > 0 && (
       <div className="p-2 border-t border-border bg-neutral-900/30 flex items-center justify-between shrink-0 gap-2">
         {selectedBoneId ? (
           <>
@@ -721,10 +671,10 @@ export default function BoneHierarchy() {
         ) : (
           <span className="text-[10px] text-neutral-600 font-mono">Right-click a bone for options</span>
         )}
-      </div>
+      </div>)}
 
       {/* Context menu portal */}
-      {contextMenu && (
+      {rigging && contextMenu && (
         <BoneContextMenu
           x={contextMenu.x}
           y={contextMenu.y}

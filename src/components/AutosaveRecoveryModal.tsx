@@ -1,4 +1,3 @@
-import React from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../store/useStore';
 import { RotateCcw, FolderDown, ShieldAlert, Layers, Sparkles, CheckCircle2 } from 'lucide-react';
@@ -64,7 +63,7 @@ export default function AutosaveRecoveryModal() {
             <div className="flex flex-col gap-1 text-[11px] leading-relaxed">
               <span className="font-semibold text-amber-200">Crash or Infinite Loop Prevention</span>
               <span className="text-amber-300/80">
-                If the previous session crashed or had broken scripts, choose <strong className="text-white">Start Fresh</strong> to initialize a clean workspace and clear the autosave cache.
+                If the previous session crashed or had broken scripts, choose <strong className="text-white">Start Fresh</strong> to open a clean workspace. Return with File &gt; Restore Previous Project.
               </span>
             </div>
           </div>
@@ -91,7 +90,7 @@ export default function AutosaveRecoveryModal() {
             className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-red-400 hover:text-red-300 bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 transition-all cursor-pointer active:scale-95"
           >
             <RotateCcw size={14} />
-            Start Fresh (Clear Cache)
+            Start Fresh
           </button>
 
           <button

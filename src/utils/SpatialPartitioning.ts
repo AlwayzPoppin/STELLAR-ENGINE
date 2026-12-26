@@ -55,12 +55,9 @@ export type FrustumIntersection = 'INSIDE' | 'OUTSIDE' | 'INTERSECTING';
 const _v0 = new THREE.Vector3();
 const _v1 = new THREE.Vector3();
 const _boxA = new THREE.Box3();
-const _boxB = new THREE.Box3();
 const _frustum = new THREE.Frustum();
 const _projScreenMatrix = new THREE.Matrix4();
-const _center = new THREE.Vector3();
 const _size = new THREE.Vector3();
-const _ray = new THREE.Ray();
 
 // ─── Spatial Math & Frustum Classification ──────────────────────────────────
 
@@ -799,7 +796,6 @@ export class SceneSpatialIndex {
   private bvh: SpatialBVH = new SpatialBVH();
   private itemsMap: Map<string, SpatialItem> = new Map();
   private dirty = true;
-  private lastCullTime = 0;
   private cachedCullResult: SpatialCullResult = {
     visibleIds: new Set(),
     totalCount: 0,
@@ -984,7 +980,6 @@ export class SceneSpatialIndex {
     });
 
     const durationMs = performance.now() - startTime;
-    this.lastCullTime = durationMs;
 
     this.cachedCullResult = {
       visibleIds,

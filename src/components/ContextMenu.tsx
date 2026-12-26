@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore, SceneObject } from '../store/useStore';
 import { useAssetStore } from '../store/useAssetStore';
 import { toast } from '../store/useToastStore';
@@ -107,6 +108,7 @@ export default function ContextMenu() {
   }, [contextMenu]);
 
   useEffect(() => {
+    if (!contextMenu) return;
     const handleClickOutside = (e: MouseEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         closeContextMenu();
@@ -134,10 +136,11 @@ export default function ContextMenu() {
       }
     };
 
-    requestAnimationFrame(() => {
+    const off = registerShortcutContext('menu', handleKeyDown);
+    const frame = requestAnimationFrame(() => {
       window.addEventListener('click', handleClickOutside);
       window.addEventListener('contextmenu', handleClickOutside);
-      window.addEventListener('keydown', handleKeyDown);
+
 
       // Focus first button when menu opens
       const buttons = menuRef.current?.querySelectorAll('button');
@@ -149,7 +152,8 @@ export default function ContextMenu() {
     return () => {
       window.removeEventListener('click', handleClickOutside);
       window.removeEventListener('contextmenu', handleClickOutside);
-      window.removeEventListener('keydown', handleKeyDown);
+      cancelAnimationFrame(frame);
+      off();
     };
   }, [closeContextMenu, contextMenu]);
 
@@ -175,7 +179,7 @@ export default function ContextMenu() {
             <h3 className="text-[14px] font-semibold text-text-primary">Clear Scene?</h3>
           </div>
           <p className="text-[11px] text-text-secondary leading-relaxed">
-            Are you sure you want to clear the scene? This will delete all user objects, scripts, and environmental settings. This action cannot be undone.
+            Remove the objects and scripts in this scene? Saved prefabs and project assets will stay. This cannot be undone.
           </p>
           <div className="flex justify-end gap-2.5 mt-2">
             <button
@@ -194,11 +198,11 @@ export default function ContextMenu() {
                 clearScene();
                 setShowConfirmClear(false);
                 closeContextMenu();
-                toast.success('Scene Cleared', 'All objects have been removed.');
+                toast.success('Scene Cleared', 'Saved prefabs and project assets were kept.');
               }}
               className="px-3.5 py-1.5 rounded-[4px] bg-red-500 hover:bg-red-600 text-white text-[11px] font-medium transition-colors shadow-lg shadow-red-500/20 cursor-pointer"
             >
-              Clear Everything
+              Clear Scene
             </button>
           </div>
         </div>
@@ -635,7 +639,7 @@ export default function ContextMenu() {
                 const { scenes } = useStore.getState();
                 if (Object.keys(scenes).length > 1) {
                   deleteScene(targetId);
-                  toast.success('Scene Deleted', 'The scene has been removed.');
+                  if (!useStore.getState().scenes[targetId]) toast.success('Scene Deleted', 'The scene has been removed.');
                 } else {
                   toast.error('Cannot Delete', 'You must have at least one scene.');
                 }
@@ -774,7 +778,7 @@ export default function ContextMenu() {
             }}
             className="w-full text-left px-3 py-1.5 hover:bg-white/5 hover:text-white flex items-center gap-2 text-blue-400 transition-colors font-medium rounded-md mx-1 w-[calc(100%-8px)] cursor-pointer"
           >
-            <Copy size={14} /> Duplicate (Ctrl+D)
+            <Copy size={14} /> Duplicate (Ctrl+Shift+J)
           </button>
           <button
             onClick={() => {

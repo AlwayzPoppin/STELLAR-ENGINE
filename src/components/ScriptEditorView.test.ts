@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useAssetStore } from '../store/useAssetStore';
-import { useStore } from '../store/useStore';
 
 describe('ScriptEditorView debounce and state management', () => {
   beforeEach(() => {
@@ -181,7 +180,7 @@ describe('Monaco Script Autocompletions (Engine, Quests, Dialogues, Variables)',
       disconnect() {}
     }
 
-    const obs = new MockResizeObserver(() => {
+    new MockResizeObserver(() => {
       mockEditor.layout();
     });
     observerCallback();

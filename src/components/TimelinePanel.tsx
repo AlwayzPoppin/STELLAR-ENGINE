@@ -1,6 +1,8 @@
+import { animationTarget } from '../store/useStore';
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
 import * as React from 'react';
 import * as THREE from 'three';
-import { Play, Pause, Square, SkipBack, ChevronLeft, ChevronRight, Filter, ListFilter, Trash2, Key, Save, RotateCcw, Repeat } from 'lucide-react';
+import { Play, Pause, Square, SkipBack, ChevronLeft, ChevronRight, Filter, Trash2, Key, Save, RotateCcw, Repeat } from 'lucide-react';
 import { useStore, AnimationTrack } from '../store/useStore';
 import { toast } from '../store/useToastStore';
 import { usePanelResizer } from '../hooks/usePanelResizer';
@@ -106,6 +108,7 @@ const BoneHeaderRow = React.memo(function BoneHeaderRow({
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickedFrame = Math.max(0, Math.min(maxFrames, Math.floor(clickX / frameWidth)));
+    setSelectedBoneId(boneName);
     setCurrentFrame(clickedFrame);
   };
 
@@ -117,7 +120,7 @@ const BoneHeaderRow = React.memo(function BoneHeaderRow({
   };
 
   return (
-    <div className="flex h-7 bg-zinc-950/50 border-b border-zinc-800/60 hover:bg-zinc-900/30">
+    <div data-animation-bone={boneName} className="flex h-7 bg-zinc-950/50 border-b border-zinc-800/60 hover:bg-zinc-900/30">
       <div
         style={{ width: `${outlinerWidth}px` }}
         onClick={() => setSelectedBoneId(boneName)}
@@ -175,6 +178,7 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickedFrame = Math.max(0, Math.min(maxFrames, Math.floor(clickX / frameWidth)));
+    setSelectedBoneId(boneName);
     setCurrentFrame(clickedFrame);
   };
 
@@ -186,7 +190,7 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
   };
 
   return (
-    <div className="flex h-7 border-b border-zinc-800/30 hover:bg-zinc-900/30">
+    <div data-animation-channel={track.property} className="flex h-7 border-b border-zinc-800/30 hover:bg-zinc-900/30">
       <div
         style={{ width: `${outlinerWidth}px` }}
         onClick={() => setSelectedBoneId(boneName)}
@@ -226,6 +230,7 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
               title={`Frame ${f} Keyframe`}
               onClick={(e) => {
                 e.stopPropagation();
+                setSelectedBoneId(boneName);
                 setCurrentFrame(f);
               }}
               onContextMenu={(e) => {
@@ -240,15 +245,6 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
   );
 });
 
-interface ClipboardKeyframe {
-  type: 'single' | 'bone_all';
-  property?: 'position' | 'rotation' | 'scale' | 'morph' | 'expression';
-  value?: any;
-  values?: Record<string, any>;
-}
-
-// window.__keyframeClipboard is used to store copied keyframes persistently across HMR reloads.
-
 export default function TimelinePanel() {
   const currentFrame = useStore((s) => s.currentFrame);
   const maxFrames = useStore((s) => s.maxFrames);
@@ -261,8 +257,6 @@ export default function TimelinePanel() {
   const selectedBoneId = useStore((s) => s.selectedBoneId);
   const setSelectedBoneId = useStore((s) => s.setSelectedBoneId);
   const workspaceMode = useStore((s) => s.workspaceMode);
-  const bakeAnimationToStore = useStore((s) => s.bakeAnimationToStore);
-  const setTimelineHeight = useStore((s) => s.setTimelineHeight);
   const objects = useStore((s) => s.objects);
   const facialFocusMode = useStore((s) => s.facialFocusMode);
   const updateKeyframe = useStore((s) => s.updateKeyframe);
@@ -319,8 +313,6 @@ export default function TimelinePanel() {
     window.addEventListener('click', handleClose);
     return () => window.removeEventListener('click', handleClose);
   }, []);
-
-  const [prevHeight, setPrevHeight] = React.useState(240);
 
   const playheadRef = React.useRef<HTMLDivElement>(null);
   const frameInputRef = React.useRef<HTMLInputElement>(null);
@@ -424,26 +416,9 @@ export default function TimelinePanel() {
   const [selectedOverwriteName, setSelectedOverwriteName] = React.useState('');
   const [saveMode, setSaveMode] = React.useState<'overwrite' | 'new'>('overwrite');
 
-  const animationTargetId = useStore((s) => s.animationTargetId);
-  const selectedIds = useStore((s) => s.selectedIds);
   const modelAnimations = useStore((s) => s.modelAnimations);
 
-  const targetObj = React.useMemo(() => {
-    if (animationTargetId) {
-      const found = objects.find((o) => o.id === animationTargetId);
-      if (found) return found;
-    }
-    if (selectedIds.length === 1) {
-      const found = objects.find((o) => o.id === selectedIds[0]);
-      if (found) return found;
-    }
-    return objects.find(
-      (o) =>
-        ['mesh', 'gltf', 'obj', 'fbx', 'csg', 'group'].includes(o.type) &&
-        !o.id.startsWith('obj_sun') &&
-        !o.id.startsWith('obj_moon')
-    );
-  }, [objects, animationTargetId, selectedIds]);
+  const targetObj = useStore(animationTarget);
 
   const availableClips = React.useMemo(() => {
     if (!targetObj) return [];
@@ -479,43 +454,16 @@ export default function TimelinePanel() {
   }, [saveMode, selectedOverwriteName, saveName]);
 
   React.useEffect(() => {
-    if (workspaceMode !== 'animation') return;
+    if (workspaceMode !== 'animation' || !targetObj) return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const activeEl = document.activeElement as HTMLElement | null;
-
-      const isInput = (el: HTMLElement | null) => {
-        if (!el) return false;
-        const tag = el.tagName?.toUpperCase();
-        return (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          el.isContentEditable ||
-          el.getAttribute('contenteditable') === 'true' ||
-          Boolean(el.closest?.('.monaco-editor, [contenteditable="true"], input, textarea, select'))
-        );
-      };
-
-      if (isInput(target) || isInput(activeEl)) {
-        return;
-      }
-
-      if (e.key === 'i' || e.key === 'I') {
-        e.preventDefault();
-        handleAddKeyframe();
-      } else if (e.key === 'Delete') {
-        e.preventDefault();
-        handleDeleteKeyframe();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [workspaceMode, handleAddKeyframe, handleDeleteKeyframe]);
+    if (showSaveModal) return registerShortcutContext('modal', e => {
+      if (e.key === 'Escape') setShowSaveModal(false);
+    });
+    return registerShortcutContext('timeline', e => {
+      if (e.key === 'Delete') handleDeleteKeyframe();
+      else handleAddKeyframe();
+    });
+  }, [workspaceMode, targetObj, showSaveModal, handleAddKeyframe, handleDeleteKeyframe]);
 
   const [filterSelectedOnly, setFilterSelectedOnly] = React.useState(false);
 
@@ -599,7 +547,7 @@ export default function TimelinePanel() {
   }, [tracks]);
 
 
-  if (tracks.length === 0) {
+  if (!targetObj || tracks.length === 0) {
     return (
       <div className="relative h-full flex flex-col min-h-0 bg-bg-surface select-none">
         <div
@@ -613,9 +561,9 @@ export default function TimelinePanel() {
             <div className="w-12 h-12 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400 animate-pulse border border-purple-500/20 shadow-[0_0_15px_rgba(168,85,247,0.1)]">
               <Key size={20} />
             </div>
-            <span className="text-white text-xs font-bold tracking-wide uppercase">No Active Animation Tracks</span>
+            <span className="text-white text-xs font-bold tracking-wide uppercase">{targetObj ? 'No active tracks' : 'No animation target'}</span>
             <p className="text-[10px] text-text-secondary leading-normal px-6">
-              Select an animation from the "Available Animations" list at the top of the Left Panel (or expand the Animations folder in the level Explorer) to bake its keyframes and begin editing.
+              {targetObj ? 'Select a clip in Animate or create bones in Rig to begin editing.' : 'Choose a model in the Animation target menu.'}
             </p>
           </div>
         </div>
@@ -865,6 +813,7 @@ export default function TimelinePanel() {
             {/* Playhead line (vertical bar running down the entire height of rows) */}
             <div
               ref={playheadRef}
+              data-testid="animation-playhead"
               style={{
                 left: `${outlinerWidth + roundedFrame * frameWidth + frameWidth / 2}px`,
               }}
@@ -875,7 +824,7 @@ export default function TimelinePanel() {
               const isBoneSelected = selectedBoneId === boneName;
 
               return (
-                <div key={boneName} className="flex flex-col">
+                <div key={boneName} data-animation-track-group={boneName} className="flex flex-col">
                   <BoneHeaderRow
                     boneName={boneName}
                     isBoneSelected={isBoneSelected}
@@ -1043,7 +992,6 @@ export default function TimelinePanel() {
                         property: prop,
                         value: JSON.parse(JSON.stringify(val)),
                       });
-                      console.log("[Keyframe Clipboard] Copied:", prop, "value:", val);
                       toast.success(`Copied ${prop} keyframe`);
                       setContextMenu(null);
                     }}
@@ -1056,7 +1004,6 @@ export default function TimelinePanel() {
                     disabled={!clipboard || clipboard.type !== 'single' || clipboard.property !== prop}
                     onClick={() => {
                       if (clipboard && clipboard.type === 'single') {
-                        console.log("[Keyframe Clipboard] Pasting to frame:", contextMenu.frame, "value:", clipboard.value);
                         updateKeyframe(contextMenu.boneName, prop, contextMenu.frame, clipboard.value);
                         toast.success(`Pasted ${prop} keyframe to frame ${contextMenu.frame}`);
                         setContextMenu(null);
@@ -1072,7 +1019,6 @@ export default function TimelinePanel() {
                     onClick={() => {
                       if (clipboard && clipboard.type === 'single') {
                         const frameNumbers = getCachedKeyframeFrames(track?.keyframes);
-                        console.log("[Keyframe Clipboard] Pasting to all frames:", frameNumbers, "value:", clipboard.value);
                         frameNumbers.forEach((f) => {
                           updateKeyframe(contextMenu.boneName, prop, f, clipboard.value);
                         });
@@ -1131,7 +1077,6 @@ export default function TimelinePanel() {
                         type: 'bone_all',
                         values,
                       });
-                      console.log("[Keyframe Clipboard] Copied All Bone Transform:", values);
                       toast.success(`Copied all keyframes at frame ${contextMenu.frame}`);
                       setContextMenu(null);
                     }}
@@ -1144,7 +1089,6 @@ export default function TimelinePanel() {
                     disabled={!clipboard || clipboard.type !== 'bone_all'}
                     onClick={() => {
                       if (clipboard && clipboard.type === 'bone_all') {
-                        console.log("[Keyframe Clipboard] Pasting transform to frame:", contextMenu.frame, "values:", clipboard.values);
                         Object.keys(clipboard.values!).forEach((p) => {
                           updateKeyframe(contextMenu.boneName, p as any, contextMenu.frame, clipboard.values![p]);
                         });
@@ -1165,7 +1109,6 @@ export default function TimelinePanel() {
                           const frameNumbers = Array.isArray(t.keyframes)
                             ? t.keyframes.map((k: any) => k && typeof k === 'object' && 'frame' in k ? k.frame : null).filter((f: any) => f !== null) as number[]
                             : Object.keys(t.keyframes || {}).map(Number);
-                          console.log("[Keyframe Clipboard] Pasting transform to all frames of property:", t.property, "frames:", frameNumbers, "value:", clipboard.values![t.property]);
                           frameNumbers.forEach((f) => {
                             if (clipboard.values![t.property] !== undefined) {
                               updateKeyframe(contextMenu.boneName, t.property, f, clipboard.values![t.property]);

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Cloud, CloudCheck, Loader2, AlertCircle, Move, RotateCw, Scaling, MousePointer, Layers, Cpu, Boxes, Network, Eye } from 'lucide-react';
+import { Cloud, Loader2, AlertCircle, Move, RotateCw, Scaling, MousePointer, Layers, Cpu, Boxes, Network, Eye } from 'lucide-react';
 import { SerializationManager, AutosaveState } from '../utils/SerializationManager';
 import { useStore } from '../store/useStore';
 
@@ -17,7 +17,6 @@ export function StatusBar(): React.JSX.Element {
   const showPhysicsDebug = useStore((s) => s.showPhysicsDebug);
   const togglePhysicsDebug = useStore((s) => s.togglePhysicsDebug);
   const spatialPartitioningEnabled = useStore((s) => s.spatialPartitioningEnabled);
-  const toggleSpatialPartitioning = useStore((s) => s.toggleSpatialPartitioning);
   const spatialStructureType = useStore((s) => s.spatialStructureType);
   const frustumCullingEnabled = useStore((s) => s.frustumCullingEnabled);
   const toggleFrustumCulling = useStore((s) => s.toggleFrustumCulling);
@@ -101,28 +100,28 @@ export function StatusBar(): React.JSX.Element {
             <>
               <MousePointer size={11} className="text-neutral-400" />
               <span className="text-neutral-400">Select</span>
-              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">Q</kbd>
+              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">1</kbd>
             </>
           )}
           {transformMode === 'translate' && (
             <>
               <Move size={11} className="text-cyan-400" />
               <span className="text-cyan-300">Translate</span>
-              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">W</kbd>
+              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">2</kbd>
             </>
           )}
           {transformMode === 'rotate' && (
             <>
               <RotateCw size={11} className="text-amber-400" />
               <span className="text-amber-300">Rotate</span>
-              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">E</kbd>
+              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">3</kbd>
             </>
           )}
           {transformMode === 'scale' && (
             <>
               <Scaling size={11} className="text-emerald-400" />
               <span className="text-emerald-300">Scale</span>
-              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">R</kbd>
+              <kbd className="bg-neutral-900 border border-neutral-700/60 px-1 py-0.2 rounded text-[9px] text-neutral-300 font-mono">4</kbd>
             </>
           )}
         </div>

@@ -94,7 +94,7 @@ describe('BottomPanel bulk asset import toast aggregation', () => {
 
     // Should emit exactly 1 aggregate toast notification
     expect(toastSuccessSpy).toHaveBeenCalledTimes(1);
-    expect(toastSuccessSpy).toHaveBeenCalledWith('Imported 12 assets into My Assets');
+    expect(toastSuccessSpy).toHaveBeenCalledWith('Imported 12 assets into Content Browser');
   });
 
   it('should emit individual asset name when importing a single file', async () => {
@@ -107,7 +107,7 @@ describe('BottomPanel bulk asset import toast aggregation', () => {
 
     expect(result.successCount).toBe(1);
     expect(toastSuccessSpy).toHaveBeenCalledTimes(1);
-    expect(toastSuccessSpy).toHaveBeenCalledWith('Imported single_model.glb into My Assets');
+    expect(toastSuccessSpy).toHaveBeenCalledWith('Imported single_model.glb into Content Browser');
   });
 });
 

@@ -127,6 +127,16 @@ describe('TextureManager', () => {
     expect(stats.instanceCacheCount).toBe(1);
   });
 
+  it('preserves the source image for PNG textures with an empty mipmaps array', async () => {
+    const texture = await TextureManager.acquireTexture('/flare.png', { repeatX: 1, repeatY: 1 });
+    const loadedTexture = loadSpy.mock.results[0].value as THREE.Texture;
+    expect(loadedTexture.mipmaps).toEqual([]);
+    expect((texture as THREE.CompressedTexture).isCompressedTexture).not.toBe(true);
+    expect(texture.image).toBe(loadedTexture.image);
+    expect((texture.image as { width: number }).width).toBe(512);
+    expect(texture.format).toBe(THREE.RGBAFormat);
+  });
+
   it('should assign correct color space (SRGB vs NoColorSpace) on standard and compressed textures', async () => {
     const colorUrl = 'https://example.com/diffuse.png';
     const normalUrl = 'https://example.com/normal.png';

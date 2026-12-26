@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useMemo } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import * as THREE from 'three';
 import { useStore } from '../store/useStore';
 import { SceneSpatialIndex, SpatialDebugWireframe } from '../utils/SpatialPartitioning';
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as THREE from 'three';
-import { useStore, SceneObject } from '../store/useStore';
+import { useStore } from '../store/useStore';
 
 describe('MultiSelectionGizmo transform math and batch store updates', () => {
   beforeEach(() => {

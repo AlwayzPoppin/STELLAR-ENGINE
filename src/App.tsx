@@ -8,19 +8,19 @@ import TopBar from './components/TopBar';
 import BottomPanel from './components/BottomPanel';
 import ContextMenu from './components/ContextMenu';
 import ViewportTabBar from './components/ViewportTabBar';
-const ScriptEditorView = React.lazy(() => import('./components/ScriptEditorView'));
-import RightToolbar from './components/RightToolbar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 const GameplayLogicEditor = React.lazy(() => import('./components/GameplayLogicEditor'));
-import BoneHierarchy from './components/BoneHierarchy';
-import TimelinePanel from './components/TimelinePanel';
-import AiAssistantPanel from './components/AiAssistantPanel';
-import AnimationSidebar from './components/AnimationSidebar';
+const BoneHierarchy = React.lazy(() => import('./components/BoneHierarchy'));
+const TimelinePanel = React.lazy(() => import('./components/TimelinePanel'));
+const AnimationSidebar = React.lazy(() => import('./components/AnimationSidebar'));
 import AutosaveRecoveryModal from './components/AutosaveRecoveryModal';
 import StatusBar from './components/StatusBar';
+import { useEditorKeyboard } from './hooks/useEditorKeyboard';
+
+const animationLoading = <span role="status" className="p-3 text-xs text-zinc-400">Loading animation tools…</span>;
 
 export default function App() {
-  const activeScriptId = useStore((s) => s.activeScriptId);
+  const isPlaying = useStore(s => s.isPlaying);
   const sidebarVisible = useStore((s) => s.sidebarVisible);
   const bottomPanelVisible = useStore((s) => s.bottomPanelVisible);
   const inspectorVisible = useStore((s) => s.inspectorVisible);
@@ -28,8 +28,9 @@ export default function App() {
   const assetsHydrated = useAssetStore((s) => s.hasHydrated);
   const sceneId = useStore((s) => s.sceneId);
   const workspaceMode = useStore((s) => s.workspaceMode);
+  const animationTargetId = useStore(s => s.animationTargetId);
   const isAnimationMode = workspaceMode === 'animation';
-  const isLogicMode = workspaceMode === 'logic';
+  const isLogicMode = workspaceMode === 'logic' && !isPlaying;
   const timelineHeight = useStore((s) => s.timelineHeight);
 
   const [sidebarWidth, setSidebarWidth] = React.useState(250);
@@ -55,55 +56,7 @@ export default function App() {
     window.addEventListener('mouseup', handleMouseUp);
   }, []);
 
-  React.useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // Don't run shortcuts if typing in input fields, selects, contenteditable, or Monaco editor
-      const target = e.target as HTMLElement | null;
-      const activeEl = document.activeElement as HTMLElement | null;
-
-      const isInput = (el: HTMLElement | null) => {
-        if (!el) return false;
-        const tag = el.tagName?.toUpperCase();
-        return (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          el.isContentEditable ||
-          el.getAttribute('contenteditable') === 'true' ||
-          Boolean(el.closest?.('.monaco-editor, [contenteditable="true"], input, textarea, select'))
-        );
-      };
-
-      if (isInput(target) || isInput(activeEl)) {
-        return;
-      }
-
-      if (e.metaKey || e.ctrlKey) {
-        if (e.key.toLowerCase() === 'z') {
-          if (e.shiftKey) {
-            useStore.getState().redo();
-          } else {
-            useStore.getState().undo();
-          }
-        } else if (e.key.toLowerCase() === 'y') {
-          useStore.getState().redo();
-        }
-      } else if (!e.altKey) {
-        const key = e.key.toLowerCase();
-        if (key === 'q') {
-          useStore.getState().setTransformMode('select');
-        } else if (key === 'w') {
-          useStore.getState().setTransformMode('translate');
-        } else if (key === 'e') {
-          useStore.getState().setTransformMode('rotate');
-        } else if (key === 'r') {
-          useStore.getState().setTransformMode('scale');
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  useEditorKeyboard();
 
   if (!hasHydrated || !assetsHydrated) {
     return (
@@ -122,23 +75,10 @@ export default function App() {
     );
   }
 
-  // Determine static Tailwind grid layout classes based on visibility permutations
-  let gridColsClass = '';
-  let bottomSpanClass = '';
+  const bottomSpanClass = sidebarVisible && inspectorVisible
+    ? 'lg:col-span-3'
+    : sidebarVisible || inspectorVisible ? 'lg:col-span-2' : 'lg:col-span-1';
 
-  if (sidebarVisible && inspectorVisible) {
-    gridColsClass = 'lg:grid-cols-[240px_1fr_300px]';
-    bottomSpanClass = 'lg:col-span-3';
-  } else if (!sidebarVisible && inspectorVisible) {
-    gridColsClass = 'lg:grid-cols-[1fr_300px]';
-    bottomSpanClass = 'lg:col-span-2';
-  } else if (sidebarVisible && !inspectorVisible) {
-    gridColsClass = 'lg:grid-cols-[240px_1fr]';
-    bottomSpanClass = 'lg:col-span-2';
-  } else {
-    gridColsClass = 'lg:grid-cols-[1fr]';
-    bottomSpanClass = 'lg:col-span-1';
-  }
 
   const isBottomVisible = bottomPanelVisible || isAnimationMode;
   const rowsStyle = isBottomVisible
@@ -170,7 +110,7 @@ export default function App() {
             className="relative bg-[#0d0f12] flex flex-col overflow-hidden hidden lg:flex border-r border-zinc-800/80"
             style={{ width: `${sidebarWidth}px` }}
           >
-            {isAnimationMode ? <BoneHierarchy /> : <HierarchyPanel />}
+            {isAnimationMode ? <Suspense fallback={animationLoading}><BoneHierarchy /></Suspense> : <HierarchyPanel />}
             
             {/* Resizer Handle */}
             <div
@@ -184,41 +124,35 @@ export default function App() {
 
         {/* Center - Document Host (Viewport + Script Editor) */}
         <section className="flex flex-col overflow-hidden bg-[#111116]">
-          {/* Tab bar — only visible when scripts are open */}
+          {/* Scene and script documents */}
           <ViewportTabBar />
 
           {/* Document area — WebGL stays mounted via CSS hidden to preserve context */}
           <div className="flex-1 relative overflow-hidden">
-            <div className={(activeScriptId === null || isAnimationMode) && !isLogicMode ? 'block h-full relative' : 'hidden'}>
+            <div className={!isLogicMode ? 'block h-full relative' : 'hidden'}>
               <ErrorBoundary key={sceneId}>
                 <Viewport />
               </ErrorBoundary>
-              {!isAnimationMode && <RightToolbar />}
             </div>
             <Suspense fallback={<div className="flex-1 flex items-center justify-center text-muted-foreground bg-[#1e1e1e]">Loading Editor...</div>}>
-              {activeScriptId !== null && !isAnimationMode && !isLogicMode && (
-                <ScriptEditorView assetId={activeScriptId} />
-              )}
               {isLogicMode && (
                 <GameplayLogicEditor />
               )}
             </Suspense>
-            {/* AI Assistant Overlay Dock */}
-            <AiAssistantPanel />
           </div>
         </section>
 
         {/* Right Panel - Inspector / Animation Sidebar */}
         {inspectorVisible && (
           <section className="bg-[#0d0f12] flex flex-col overflow-hidden hidden lg:flex border-l border-zinc-800/80">
-            {isAnimationMode ? <AnimationSidebar /> : <InspectorPanel />}
+            {isAnimationMode ? <Suspense fallback={animationLoading}><AnimationSidebar key={animationTargetId} /></Suspense> : <InspectorPanel />}
           </section>
         )}
 
         {/* Bottom Panel - Content/Console or Timeline */}
         {isAnimationMode ? (
           <section className={`bg-[#0d0f12] flex flex-col overflow-hidden ${bottomSpanClass} border-t border-zinc-800/80`}>
-            <TimelinePanel />
+            <Suspense fallback={animationLoading}><TimelinePanel key={animationTargetId} /></Suspense>
           </section>
         ) : bottomPanelVisible ? (
           <section className={`bg-[#0d0f12] col-span-1 flex flex-col overflow-hidden ${bottomSpanClass} border-t border-zinc-800/80`}>

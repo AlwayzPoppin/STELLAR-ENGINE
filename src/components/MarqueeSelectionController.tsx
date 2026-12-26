@@ -3,11 +3,12 @@ import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useStore } from '../store/useStore';
 
-import { SceneSpatialIndex } from '../utils/SpatialPartitioning';
+// Service folders are Explorer targets. Their origins and child bounds are not scene objects.
+const serviceFolders = new Set(['starter_player', 'starter_gui', 'asset_vault', 'lighting']);
 
 interface MarqueeSelectionControllerProps {
   setMarqueeBox: (box: { startX: number; startY: number; endX: number; endY: number } | null) => void;
-  setMarqueeSelectedIds: (ids: string[]) => void;
+  setOrbitEnabled?: (enabled: boolean) => void;
 }
 
 interface CachedObjectBounds {
@@ -34,14 +35,13 @@ const _scratchPos = new THREE.Vector3();
 
 export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProps> = ({
   setMarqueeBox,
-  setMarqueeSelectedIds,
+  setOrbitEnabled,
 }) => {
   const { gl, camera, scene } = useThree();
   const setSelectedIds = useStore((s) => s.setSelectedIds);
 
   const isDraggingRef = useRef(false);
-  const dragStartRef = useRef<{ x: number; y: number } | null>(null);
-  const lastCalcTimeRef = useRef(0);
+  const dragStartRef = useRef<{ x: number; y: number; selection: string[] } | null>(null);
   const cachedBoundsRef = useRef<CachedObjectBounds[]>([]);
   const cachedRectRef = useRef<{ left: number; top: number; width: number; height: number }>({
     left: 0,
@@ -66,7 +66,7 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
     // Initial cache initialization
     updateCachedRect();
 
-    // Cache 3D bounding boxes on pointerdown using spatial acceleration index
+    // Cache bounds at drag start for selection on release
     const cacheObjectBounds = () => {
       const exportScene = scene.getObjectByName('export_scene');
       if (!exportScene) {
@@ -74,12 +74,11 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
         return;
       }
 
-      const spatialIndex = SceneSpatialIndex.getInstance();
       const storeObjects = useStore.getState().objects;
       const list: CachedObjectBounds[] = [];
 
       for (const obj of storeObjects) {
-        if (obj.visible === false) continue;
+        if (obj.visible === false || serviceFolders.has(obj.id)) continue;
 
         // Ignore ground plane
         const isGround =
@@ -137,7 +136,7 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
           const obj = storeObjects.find((o) => o.id === currentId);
           if (!obj) break;
 
-          if (obj.parentId) {
+          if (obj.parentId && !serviceFolders.has(obj.parentId)) {
             const parent = storeObjects.find((o) => o.id === obj.parentId);
             if (parent && (parent.type === 'group' || parent.type === 'csg')) {
               currentId = parent.id;
@@ -274,23 +273,23 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
 
       // Start marquee selection drag
       isDraggingRef.current = true;
-      dragStartRef.current = { x: clientX, y: clientY };
+      setOrbitEnabled?.(false);
+      dragStartRef.current = { x: clientX, y: clientY, selection: store.selectedIds };
       setMarqueeBox({
         startX: clientX,
         startY: clientY,
         endX: clientX,
         endY: clientY,
       });
-      setMarqueeSelectedIds([]);
     };
 
     const handlePointerMove = (e: PointerEvent) => {
       if (!isDraggingRef.current || !dragStartRef.current) return;
       if (useStore.getState().gizmoFocused) {
         isDraggingRef.current = false;
+        setOrbitEnabled?.(true);
         dragStartRef.current = null;
         setMarqueeBox(null);
-        setMarqueeSelectedIds([]);
         return;
       }
 
@@ -309,14 +308,6 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
         endX,
         endY,
       });
-
-      // Throttle dynamic object highlighting inside box during drag (30ms)
-      const now = performance.now();
-      if (now - lastCalcTimeRef.current > 30) {
-        lastCalcTimeRef.current = now;
-        const insideIds = getObjectsInBox(startX, startY, endX, endY);
-        setMarqueeSelectedIds(insideIds);
-      }
     };
 
     const handlePointerUp = (e: PointerEvent) => {
@@ -331,10 +322,11 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
       const endX = clientX;
       const endY = clientY;
 
+      const initialSelection = dragStartRef.current.selection;
       isDraggingRef.current = false;
+      setOrbitEnabled?.(true);
       dragStartRef.current = null;
       setMarqueeBox(null);
-      setMarqueeSelectedIds([]); // Clear dynamic highlights
 
       // If the drag distance is very small (< 5px), treat it as a normal click
       const dist = Math.sqrt((startX - endX) ** 2 + (startY - endY) ** 2);
@@ -346,43 +338,28 @@ export const MarqueeSelectionController: React.FC<MarqueeSelectionControllerProp
       const toSelect = getObjectsInBox(startX, startY, endX, endY);
       cachedBoundsRef.current = []; // Free cached bounding boxes on drag end
 
-      const currentSelected = useStore.getState().selectedIds;
-
-      if (toSelect.length > 0) {
-        if (e.shiftKey || e.ctrlKey) {
-          // Add to selection
-          const newSelection = [...currentSelected];
-          toSelect.forEach((id) => {
-            if (!newSelection.includes(id)) {
-              newSelection.push(id);
-            }
-          });
-          setSelectedIds(newSelection);
-        } else {
-          // Replace selection
-          setSelectedIds(toSelect);
-        }
-      } else {
-        // Dragged but hit nothing: clear selection if Shift/Ctrl is not held
-        if (!e.shiftKey && !e.ctrlKey) {
-          setSelectedIds([]);
-        }
-      }
+      setSelectedIds(e.shiftKey || e.ctrlKey
+        ? [...new Set([...initialSelection, ...toSelect])]
+        : toSelect);
     };
 
     const dom = gl.domElement;
-    dom.addEventListener('pointerdown', handlePointerDown);
+    // Snapshot before scene pointer handlers select the object under the starting point.
+    dom.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('pointermove', handlePointerMove);
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('resize', updateCachedRect);
 
     return () => {
-      dom.removeEventListener('pointerdown', handlePointerDown);
+      if (isDraggingRef.current) {
+        setOrbitEnabled?.(true);
+      }
+      dom.removeEventListener('pointerdown', handlePointerDown, true);
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
       window.removeEventListener('resize', updateCachedRect);
     };
-  }, [gl, camera, scene, setSelectedIds, setMarqueeBox, setMarqueeSelectedIds]);
+  }, [gl, camera, scene, setSelectedIds, setMarqueeBox, setOrbitEnabled]);
 
   return null;
 };
