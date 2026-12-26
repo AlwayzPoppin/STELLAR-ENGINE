@@ -4,7 +4,7 @@ import { z } from 'zod';
 const id = z.string().min(1).max(256);
 const target = { session: z.uuid(), scene: id };
 const edit = { ...target, revision: z.int().nonnegative() };
-const vector = z.tuple([z.number(), z.number(), z.number()]);
+const vector = z.array(z.number()).length(3);
 const assetRef = { assetId: id, prefabSceneId: id.optional() };
 const transform = {
   name: z.string().trim().min(1).max(96).optional(),

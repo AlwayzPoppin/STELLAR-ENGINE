@@ -187,3 +187,13 @@ Codex tested the local e9131c1-based workspace through direct Codex MCP and the 
 Codex owns the local checkpoint `stellar-task18-mcp` based on e9131c1. Scope covers Tasks 17A–17G, the simulation and visibility fixes, and the end-to-end regression. Task 16 remains separate. Inspect without disturbing current work using `git worktree add --detach ../stellar-mcp-review stellar-task18-mcp`.
 
 Verification uses an isolated checkout of the staged tree, temporary Vite on 127.0.0.1 port 3002 and isolated Chrome sessions. Run `npm ci`, start Vite as described in [the MCP guide](mcp/README.md), then run `node scripts/verify-mcp.mjs`. Local verification logs are under node_modules/.cache/t18 in the original workspace.
+
+## Task 19 — Antigravity schema compatibility
+
+Codex checked the local changes over 15b96dc after Antigravity released the files. The four tools absent from Antigravity's initial cache were the only schemas with tuple-style items. Fixed-length numeric arrays now cover eight fields. Fresh stdio discovery returned 33 tools, with 29 schemas unchanged. TypeScript, 289 tests and the isolated Chrome MCP regression passed. Codex closed its temporary Vite server on 3002 and released port 3002. Logs in node_modules/.cache/t19.
+
+Antigravity's native retest on 3002 reported all 33 tools enabled. Codex matched the 33 distinct calls in the supplied report to the server manifest. All four previously missing tools worked, including a teleport event with XYZ coordinates. Antigravity verified permission gates, session isolation, simulation and native JPEG captures through Stop. Its apply_material and configure_player calls covered validation only. Successful writes for both are covered by the SDK regression. Antigravity closed its server and Codex confirmed the port was free.
+
+## Task 20 — Stellar MCP release
+
+The cross-client checkpoint is `stellar-task20-mcp-stable`. The earlier `stellar-task18-mcp` tag preserves the integration before the Antigravity schema change. See [MCP setup and verification](mcp/README.md) for pairing, permissions and the 33-tool regression. Codex uses an isolated release checkout, temporary loopback Vite on port 3002 and disposable Chrome sessions for verification. Local logs are under node_modules/.cache/t20.

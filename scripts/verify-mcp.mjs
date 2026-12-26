@@ -29,7 +29,25 @@ try {
       args: [fileURLToPath(new URL('../mcp/server.mjs', import.meta.url))],
     }),
   );
-  assert.equal((await client.listTools()).tools.length, 33);
+  const { tools } = await client.listTools();
+  assert.equal(new Set(tools.map((tool) => tool.name)).size, 33);
+  // Antigravity drops the entire tool if any nested array uses tuple-style items.
+  const vectors = {};
+  function checkSchema(name, node) {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'array') {
+      assert.ok(node.items && !Array.isArray(node.items) && !node.prefixItems, name);
+      if (node.items.type === 'number') {
+        assert.equal(node.minItems, 3, name);
+        assert.equal(node.maxItems, 3, name);
+        vectors[name] = (vectors[name] ?? 0) + 1;
+      }
+    }
+    for (const value of Object.values(node)) checkSchema(name, value);
+  }
+  for (const tool of tools) checkSchema(tool.name, tool.inputSchema);
+  assert.deepEqual(vectors, { update_object: 3, place_asset: 1, save_event: 2, set_camera: 2 });
+  console.log('PASS 33 tool schemas, eight fixed-length numeric vectors');
   assert.deepEqual(await call('list_sessions'), []);
   const p = await browser.newPage({ viewport: { width: 1440, height: 960 } });
   p.setDefaultTimeout(12000);
@@ -494,6 +512,9 @@ async function verifyProjectRoundTrip() {
       const sums = [0, 0];
       for (let y = Math.floor(bitmap.height * 0.32); y < bitmap.height * 0.78; y++)
         for (let x = 0; x < bitmap.width; x++) {
+          // The blue physics cube falls between the beacons at x = 0.
+          // Ignore its center lane regardless of when the client pauses.
+          if (Math.abs(x - bitmap.width / 2) < bitmap.width * 0.06) continue;
           const i = (y * bitmap.width + x) * 4;
           if (rgba[i + 2] - rgba[i] > 90 && rgba[i + 2] - rgba[i + 1] > 55)
             sums[Number(x >= bitmap.width / 2)]++;
