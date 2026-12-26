@@ -20,6 +20,7 @@ import { isObjFormat, isFbxFormat } from './ModelLoader';
 import { filterGizmoOccludedIntersections, MultiSelectionGizmo } from './SelectionTools';
 import { DayNightCycle } from './LightingSystem';
 import { PostProcessing } from './PostProcessing';
+import { VisualBridge } from '../../agents/visual';
 import { CameraController, FixedCameraManager } from './EditorCamera';
 import { ExportHelper } from './ExportHelper';
 import { BoneVisualizer } from './BoneVisualizer';
@@ -245,6 +246,7 @@ export default function Viewport() {
             <EditorAnimationPreview />
             <FacialWizard3D />
             <FixedCameraManager orbitRef={orbitRef} />
+            {import.meta.env.DEV && <VisualBridge orbitRef={orbitRef} />}
 
             <SceneRenderer setOrbitEnabled={setOrbitEnabled} />
 

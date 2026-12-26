@@ -31,7 +31,7 @@ export function workspacePersistence({ set, history }: SliceContext): PersistOpt
         spatialPartitioningEnabled, spatialStructureType, frustumCullingEnabled, showEmitters,
         wireframeMode, panelWidth, sidebarVisible, bottomPanelVisible, inspectorVisible } = state;
       return { ...snapshot(state, useAssetStore.getState().assets), activeTool, foliageBrushAssetId,
-        foliageBrushRadius, foliageBrushDensity, selectedIds, transformMode, pivotMode, snapGrid, snapValue,
+        foliageBrushRadius, foliageBrushDensity, selectedIds: state.simulationRun?.preview?.selectedIds ?? selectedIds, transformMode, pivotMode, snapGrid, snapValue,
         showGrid, showOverlays, showPhysicsDebug, spatialPartitioningEnabled, spatialStructureType,
         frustumCullingEnabled, showEmitters, wireframeMode, panelWidth, sidebarVisible, bottomPanelVisible, inspectorVisible };
     },

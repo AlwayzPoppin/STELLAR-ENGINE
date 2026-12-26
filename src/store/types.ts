@@ -647,6 +647,8 @@ export interface StoreState {
   toggleEmitters: () => void;
   wireframeMode: boolean;
   toggleWireframeMode: () => void;
+  simulationRun: { id: string; clock: ReturnType<typeof import('./gameplay/simulationClock').simulationClock>; preview?: Partial<EngineState> } | null;
+  startAgentSimulation: () => void;
   isPlaying: boolean;
   togglePlay: () => void;
   stopPlay: () => void;

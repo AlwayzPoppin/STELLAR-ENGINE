@@ -153,3 +153,37 @@ To inspect the milestone without overwriting current work, use `git worktree add
 Codex integrated the Task 15 checkpoint with 4e98cee in an isolated checkout on port 3002. The stable editor already incorporates the zinc and blue styling, material defaults, debris emitter and celestial culling changes. Keep the locked dependencies, modular editor, legacy model URLs and archived diagnostics. The app metadata matches the editor description. The obsolete emitter patch stays removed from the repository. The server uses the checkpoint defaults without the unrestricted host override.
 
 The original Task 15 tag and checkpoint branch identify the pre-merge version. Local integration logs and the checkout path are under node_modules/.cache/t15 in the original workspace.
+
+## Tasks 17A and 17B — Local MCP and scene editing
+
+See [Stellar MCP setup and permissions](mcp/README.md). Codex tested the local changes based on e9131c1 using the SDK stdio client and isolated Chrome contexts on port 3002. The regression covers paired session isolation, scene inspection, edits, permissions, undo and scene-change revocation. The temporary Vite server, test client and browser sessions were closed. Client registration remains optional and separate.
+
+### Codex MCP demonstration — Relay Plaza
+
+Codex registered stellar globally and used Codex app-server MCP calls for all 129 scene edits on the local Task 17 build based on e9131c1. Isolated Chrome sessions on 3002 handled pairing, export, reopening and simulation. All 49 scene entries matched after reopening and after Stop. The project and screenshots are in Downloads. Test sessions closed and temporary server stopped. Pair again for live editing.
+
+### Task 17C — MCP assets and prefabs
+
+Codex verified the five project asset tools in [the MCP guide](mcp/README.md) on the local e9131c1-based build with isolated Chrome sessions on port 3002. A GLB and image survived prefab placement, portable export and reopening. The live mesh now refreshes when texture slots change. Scene Undo excludes saved library entries. Temporary sessions and server closed. Local test artifacts are in node_modules/.cache/t17c.
+
+### Task 17D — MCP gameplay integration
+
+Codex verified [gameplay authoring and script permissions](mcp/README.md) on local changes based on e9131c1 using isolated Chrome sessions and Vite on 3002. The Relay Checkpoint export in Downloads was reopened and simulated. Its level-start chain completed the objective, awarded 50 points and hid the cube. Player inspector checks used a separate Starter Player fixture. Script access resets on disconnect. Temporary sessions and server closed. Test logs are in node_modules/.cache/t17d.
+
+### Task 17E — MCP simulation and runtime diagnostics
+
+Codex verified [simulation controls](mcp/README.md) on the local e9131c1-based build with isolated Chrome sessions on 3002. Direct Codex and SDK runs checked live Rapier motion, pause, resume, stop, ownership, diagnostics, restart, disconnect and restoration. The regression also checks export during preview and Undo. Simulation and diagnostic sharing require separate opt-ins. Temporary sessions and Vite closed. Test evidence is in node_modules/.cache/t17e.
+
+### Task 17F — MCP visual verification
+
+Codex verified [camera controls and viewport images](mcp/README.md#visual-verification-17f) on the local e9131c1-based build in isolated Chrome on port 3002. Relay Plaza was opened from an export. Direct Codex MCP calls returned two Build views, live simulation and the restored view after Stop. SDK checks covered framing, permissions, invalid poses and runtime camera protection. Temporary Vite and Chrome sessions closed. Evidence is in node_modules/.cache/t17f.
+
+### Task 17G — MCP end-to-end verification
+
+Codex tested the local e9131c1-based workspace through direct Codex MCP and the [SDK regression](mcp/README.md#integrated-regression-17g). Rendered captures exposed spatial culling overriding a gameplay visibility event. The integrated regression checks pixels before, during and after simulation, then repeats after a clean project import. SDK suite, 289 unit tests, TypeScript and production build passed. Isolated Chrome sessions and temporary Vite on 3002 closed. Evidence in node_modules/.cache/t17g.
+
+## Task 18 — Stellar MCP checkpoint
+
+Codex owns the local checkpoint `stellar-task18-mcp` based on e9131c1. Scope covers Tasks 17A–17G, the simulation and visibility fixes, and the end-to-end regression. Task 16 remains separate. Inspect without disturbing current work using `git worktree add --detach ../stellar-mcp-review stellar-task18-mcp`.
+
+Verification uses an isolated checkout of the staged tree, temporary Vite on 127.0.0.1 port 3002 and isolated Chrome sessions. Run `npm ci`, start Vite as described in [the MCP guide](mcp/README.md), then run `node scripts/verify-mcp.mjs`. Local verification logs are under node_modules/.cache/t18 in the original workspace.

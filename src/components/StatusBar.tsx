@@ -3,6 +3,10 @@ import { Cloud, Loader2, AlertCircle, Move, RotateCw, Scaling, MousePointer, Lay
 import { SerializationManager, AutosaveState } from '../utils/SerializationManager';
 import { useStore } from '../store/useStore';
 
+const AgentConnections = import.meta.env.DEV && ['localhost', '127.0.0.1'].includes(location.hostname)
+  ? React.lazy(() => import('../agents/AgentConnections'))
+  : null;
+
 export function StatusBar(): React.JSX.Element {
   const [autosaveState, setAutosaveState] = useState<AutosaveState>(() =>
     SerializationManager.getAutosaveState()
@@ -46,6 +50,7 @@ export function StatusBar(): React.JSX.Element {
     >
       {/* Left side: Autosave Status & Transform Mode */}
       <div className="flex items-center gap-4">
+        {AgentConnections && <React.Suspense fallback={null}><AgentConnections /></React.Suspense>}
         {/* Autosave Status Indicator */}
         <div
           className="flex items-center gap-1.5 cursor-default transition-all duration-200"

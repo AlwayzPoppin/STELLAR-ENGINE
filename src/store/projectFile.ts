@@ -12,6 +12,7 @@ export function projectFields(s: EngineState) {
 }
 
 export function snapshot(s: EngineState, assets: Asset[]) {
+  if (s.simulationRun?.preview) s = { ...s, ...s.simulationRun.preview };
   const scenes = Object.fromEntries(Object.entries(s.scenes).map(([id, scene]) => [
     id, { ...scene, objects: sanitizeObjectsSync(id === s.activeSceneId ? s.objects : scene.objects) },
   ]));

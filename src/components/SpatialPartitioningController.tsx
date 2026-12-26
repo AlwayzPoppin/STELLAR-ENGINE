@@ -36,6 +36,10 @@ export function SpatialPartitioningController(): React.JSX.Element | null {
     spatialIndex.setStructureType(spatialStructureType);
   }, [spatialIndex, spatialStructureType]);
 
+  useEffect(() => {
+    if (!spatialPartitioningEnabled) spatialIndex.clearFrustumCulling();
+  }, [spatialIndex, spatialPartitioningEnabled]);
+
   // Main per-frame spatial synchronization and frustum culling loop
   useFrame(() => {
     if (!spatialPartitioningEnabled) return;
@@ -45,17 +49,7 @@ export function SpatialPartitioningController(): React.JSX.Element | null {
 
     // 2. Perform frustum culling if enabled
     if (frustumCullingEnabled) {
-      const result = spatialIndex.performFrustumCulling(camera);
-
-      // Guarantee that currently selected objects always remain visible
-      if (selectedIds.length > 0) {
-        const exportScene = scene.getObjectByName('export_scene') || scene;
-        exportScene.traverse((child) => {
-          if (child.userData?.id && selectedIds.includes(child.userData.id)) {
-            child.visible = true;
-          }
-        });
-      }
+      const result = spatialIndex.performFrustumCulling(camera, selectedIds);
 
       // Update store stats throttled every 150ms to prevent React render spikes
       const now = performance.now();
@@ -73,13 +67,7 @@ export function SpatialPartitioningController(): React.JSX.Element | null {
         }
       }
     } else {
-      // Frustum culling is disabled: ensure all scene nodes are set visible
-      const exportScene = scene.getObjectByName('export_scene') || scene;
-      exportScene.traverse((child) => {
-        if (child.userData?.id) {
-          child.visible = true;
-        }
-      });
+      spatialIndex.clearFrustumCulling();
 
       const now = performance.now();
       if (now - lastStatsUpdateRef.current > 150) {

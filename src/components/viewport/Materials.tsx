@@ -385,10 +385,13 @@ export function CustomMaterial({
 
   if (!material) return null;
 
+  // Three compiles map support into the shader. Rebuild only when a map slot
+  // becomes populated or empty, including after asynchronous texture loading.
+  const shaderKey = [isWater ? 'water' : 'surface', !!texture, !!normalTexture].join(':');
   if (isWater) {
     return (
       <meshStandardMaterial
-        key="water"
+        key={shaderKey}
         color={material.color || '#38bdf8'}
         roughness={0.05}
         metalness={0.1}
@@ -406,6 +409,7 @@ export function CustomMaterial({
 
   return (
     <meshStandardMaterial
+      key={shaderKey}
       color={material.color || '#4f46e5'}
       roughness={material.roughness ?? 0.3}
       metalness={material.metalness ?? 0.2}

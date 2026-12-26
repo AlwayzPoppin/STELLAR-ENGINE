@@ -98,6 +98,7 @@ export function createProjectLifecycle({ get, initial, history, set }: SliceCont
   // recoverable, including its binary files, even if the new project reuses IDs.
   async function switchProject(text?: string, fileName?: string, recover: boolean | string = false) {
     if (session.changingProject) return;
+    if (get().simulationRun?.preview) get().stopPlay();
     session.changingProject = true;
     const staged = new Map<string,string>();
     const state = get();

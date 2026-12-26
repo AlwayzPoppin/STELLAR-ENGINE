@@ -894,7 +894,8 @@ export class SceneSpatialIndex {
     const nodeMap = new Map<string, THREE.Object3D>();
     exportScene.traverse((child) => {
       const id = child.userData?.id;
-      if (id && currentStoreIds.has(id)) {
+      // Descendant meshes can share the group ID and have independent visibility.
+      if (id && currentStoreIds.has(id) && (child.userData.spatialRoot || !nodeMap.has(id))) {
         nodeMap.set(id, child);
       }
     });
@@ -940,7 +941,7 @@ export class SceneSpatialIndex {
   /**
    * Executes camera Frustum Culling against the active spatial acceleration structure.
    */
-  public performFrustumCulling(camera: THREE.Camera): SpatialCullResult {
+  public performFrustumCulling(camera: THREE.Camera, selectedIds: readonly string[] = []): SpatialCullResult {
     const startTime = performance.now();
 
     // Ensure camera world matrices are current and compute active camera frustum
@@ -964,8 +965,10 @@ export class SceneSpatialIndex {
     let visibleCount = 0;
     let culledCount = 0;
 
-    // Apply visibility states to Object3D nodes
+    // Selection bypasses frustum rejection only, never authored visibility.
+    for (const id of selectedIds) if (this.itemsMap.has(id)) visibleIds.add(id);
     this.itemsMap.forEach((item, id) => {
+      if (item.userData?.visible === false) visibleIds.delete(id);
       const isVisible = visibleIds.has(id);
       item.visible = isVisible;
       item.culled = !isVisible;
@@ -1037,6 +1040,12 @@ export class SceneSpatialIndex {
       return this.octree.getDebugWireframes();
     } else {
       return this.bvh.getDebugWireframes();
+    }
+  }
+
+  public clearFrustumCulling(): void {
+    for (const item of this.itemsMap.values()) {
+      if (item.object3D) item.object3D.visible = item.userData?.visible !== false;
     }
   }
 

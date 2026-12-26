@@ -17,6 +17,7 @@ type ScenesSlice = Pick<EngineState,
 export function createScenesSlice({ set, get, initial, history }: SliceContext): ScenesSlice {
   return {
     clearScene: () => {
+      if (get().simulationRun?.preview) get().stopPlay();
       const state = get();
       const newObjects = state.objects.some(o => o.parentId === 'asset_vault')
         ? state.objects.filter(o => isDescendantOf(o.id, 'asset_vault', state.objects)) : [];
@@ -31,6 +32,7 @@ export function createScenesSlice({ set, get, initial, history }: SliceContext):
       history().getState().clear();
     },
     startNewScene: () => {
+      if (get().simulationRun?.preview) get().stopPlay();
       const newObjects = createDefaultObjects();
       const freshSceneId = `scene_${crypto.randomUUID().substring(0, 8)}`;
       const freshScenes: Record<string, SceneData> = {
@@ -62,6 +64,7 @@ export function createScenesSlice({ set, get, initial, history }: SliceContext):
     },
     // ===== Multi-scene actions =====
     createNewScene: (name) => {
+      if (get().simulationRun?.preview) get().stopPlay();
       const state = get();
       const newId = `scene_${crypto.randomUUID().substring(0, 8)}`;
       const sceneCount = Object.keys(state.scenes).length;
@@ -104,10 +107,10 @@ export function createScenesSlice({ set, get, initial, history }: SliceContext):
     },
 
     switchScene: (targetSceneId) => {
+      if (targetSceneId === get().activeSceneId || !get().scenes[targetSceneId]) return;
+      if (get().simulationRun?.preview) get().stopPlay();
       const state = get();
-      if (targetSceneId === state.activeSceneId) return;
       const targetScene = state.scenes[targetSceneId];
-      if (!targetScene) return;
 
       const temporalStore = history().getState();
 
@@ -166,6 +169,7 @@ export function createScenesSlice({ set, get, initial, history }: SliceContext):
     },
 
     deleteScene: (sceneId) => {
+      if (get().simulationRun?.preview) get().stopPlay();
       const state = get();
       if (!state.scenes[sceneId] || Object.keys(state.scenes).length <= 1) return;
       const newScenes = { ...state.scenes };
@@ -215,6 +219,7 @@ export function createScenesSlice({ set, get, initial, history }: SliceContext):
     },
 
     duplicateScene: (sceneId) => {
+      if (get().simulationRun?.preview) get().stopPlay();
       const state = get();
       const sourceScene = state.scenes[sceneId];
       if (!sourceScene) return;

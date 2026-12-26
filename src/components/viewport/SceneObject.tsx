@@ -333,7 +333,8 @@ export const SceneNode = React.memo(function SceneNode({
     <group
       ref={handleGroupRef}
       name={obj.id}
-      userData={{ id: obj.id, name: obj.name }}
+      visible={obj.visible !== false}
+      userData={{ id: obj.id, name: obj.name, spatialRoot: true }}
       position={isSimulating ? [0, 0, 0] : obj.position}
       rotation={isSimulating ? [0, isPlayer ? modelOrientationOffset(obj) * THREE.MathUtils.DEG2RAD : 0, 0] : [
         obj.rotation[0],

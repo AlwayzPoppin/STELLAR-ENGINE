@@ -19,6 +19,12 @@ export function CameraController({ orbitRef }: { orbitRef: React.RefObject<any> 
   } | null>(null);
 
   useEffect(() => {
+    const cancelFocus = () => { focusState.current = null; };
+    gl.domElement.addEventListener('stellar-camera-set', cancelFocus);
+    return () => gl.domElement.removeEventListener('stellar-camera-set', cancelFocus);
+  }, [gl]);
+
+  useEffect(() => {
     gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = environment.exposure ?? 1.0;
   }, [environment.exposure, gl]);

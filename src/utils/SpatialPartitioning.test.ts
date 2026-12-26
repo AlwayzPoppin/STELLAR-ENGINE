@@ -240,6 +240,29 @@ describe('Spatial Partitioning & Frustum Culling Algorithms', () => {
       index.setStructureType('octree');
     });
 
+    it.each(['octree', 'bvh'] as const)('respects gameplay visibility with %s and selection', (type) => {
+      index.setStructureType(type);
+      const scene = new THREE.Scene();
+      const root = new THREE.Group();
+      root.userData = { id: 'gate', spatialRoot: true };
+      root.position.z = -5;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry());
+      mesh.userData.id = 'gate';
+      mesh.visible = false;
+      root.add(mesh);
+      scene.add(root);
+      const camera = new THREE.PerspectiveCamera();
+      for (const visible of [true, false, true]) {
+        index.syncScene(scene, [{ id: 'gate', type: 'mesh', visible } as any]);
+        const result = index.performFrustumCulling(camera, ['gate']);
+        expect(result.visibleIds.has('gate')).toBe(visible);
+        expect(root.visible).toBe(visible);
+        index.clearFrustumCulling();
+        expect(root.visible).toBe(visible);
+        expect(mesh.visible).toBe(false);
+      }
+    });
+
     it('should register items, switch structure type seamlessly, and perform frustum culling', () => {
       const mockMeshVisible = { visible: true };
       const mockMeshCulled = { visible: true };

@@ -82,8 +82,16 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
         state.setUltimateCharge(0);
       }
       const wasPlaying = state.isPlaying;
+      const run = wasPlaying ? state.simulationRun : null;
+      const wait = (ms: number) => run ? run.clock.wait(ms) : new Promise<boolean>(resolve => setTimeout(() => resolve(true), ms));
+      const expire = (id: string, ms: number) => {
+        void wait(ms).then(ok => {
+          if (ok && (!run || get().simulationRun === run))
+            set(s => ({ objects: s.objects.filter(o => o.id !== id) }));
+        });
+      };
       for (const action of event.actions) {
-        if (wasPlaying && !get().isPlaying) break;
+        if (wasPlaying && (!get().isPlaying || (run && get().simulationRun !== run))) break;
 
         const params = action.params || {};
 
@@ -99,7 +107,7 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
               duration: dur
             });
             toast.info(`${params.speakerName || 'NPC'}: ${params.text || 'Hello!'}`);
-            await new Promise<void>((resolve) => setTimeout(resolve, dur * 1000));
+            if (!await wait(dur * 1000)) return;
             if (get().activeDialogue?.id === action.id) {
               get().setActiveDialogue(null);
             }
@@ -108,7 +116,7 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
 
           case 'wait_delay': {
             const duration = Number(params.duration) || 1.0;
-            await new Promise<void>((resolve) => setTimeout(resolve, duration * 1000));
+            if (!await wait(duration * 1000)) return;
             break;
           }
 
@@ -338,9 +346,7 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
                 });
 
                 const vfxDuration = Number(params.vfxDuration) || 2.0;
-                setTimeout(() => {
-                  set((s) => ({ objects: s.objects.filter(o => o.id !== vfxId) }));
-                }, vfxDuration * 1000);
+                expire(vfxId, vfxDuration * 1000);
               }
             } else {
               get().setUltimateActive(false);
@@ -399,9 +405,7 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
                   }
                 });
 
-                setTimeout(() => {
-                  set((s) => ({ objects: s.objects.filter(o => o.id !== vfxId) }));
-                }, 1500);
+                expire(vfxId, 1500);
               }
             }
             break;
@@ -457,9 +461,7 @@ export function createEventsSlice({ set, get }: SliceContext): EventsSlice {
             });
 
             const lifetime = Number(params.lifetime) || 3.0;
-            setTimeout(() => {
-              set((s) => ({ objects: s.objects.filter(o => o.id !== vfxId) }));
-            }, lifetime * 1000);
+            expire(vfxId, lifetime * 1000);
             break;
           }
 

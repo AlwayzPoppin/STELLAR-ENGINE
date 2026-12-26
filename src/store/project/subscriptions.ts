@@ -25,7 +25,7 @@ export function subscribeToWorkspace(store: StoreApi<EngineState>) {
   let lastObjects = store.getState().objects;
   let lastEnvironment = store.getState().environment;
   store.subscribe((state) => {
-    if (!session.ready) return;
+    if (!session.ready || state.simulationRun?.preview) return;
     if (state.environment !== lastEnvironment) {
       lastEnvironment = state.environment;
       if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') {
@@ -65,7 +65,7 @@ export function subscribeToWorkspace(store: StoreApi<EngineState>) {
   if (typeof window !== 'undefined') {
     // Auto-subscribe to state changes to preserve active scene across Vite HMR hot-reloads and code edits
     store.subscribe((state, previous) => {
-      if (session.ready && state.objects !== previous.objects) {
+      if (session.ready && !state.simulationRun?.preview && state.objects !== previous.objects) {
         (window as any).__STELLAR_HMR_STATE__ = {
           objects: state.objects,
           scenes: state.scenes,

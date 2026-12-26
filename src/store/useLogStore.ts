@@ -81,7 +81,14 @@ export const useLogStore = create<LogStore>((set) => ({
 let logQueue: { type: LogType, message: string }[] = [];
 let flushTimeout: any = null;
 
+// Observe at capture time so queued messages cannot leak into the next run.
+const observers = new Set<(type: LogType, message: string) => void>();
+export function observeOutput(observer: (type: LogType, message: string) => void) {
+  observers.add(observer);
+  return () => observers.delete(observer);
+}
 function queueLog(type: LogType, message: string) {
+  for (const observer of observers) observer(type, message);
   logQueue.push({ type, message });
   if (!flushTimeout) {
     flushTimeout = setTimeout(() => {
@@ -165,10 +172,8 @@ export function initConsoleInterceptor() {
   };
 
   window.addEventListener('error', (event) => {
-    setTimeout(() => {
-      const errorDetail = event.error ? safeStringify(event.error) : event.message;
-      useLogStore.getState().addLog('error', `[Uncaught Error] ${errorDetail} at ${event.filename}:${event.lineno}`);
-    }, 0);
+    const errorDetail = event.error ? safeStringify(event.error) : event.message;
+    queueLog('error', `[Uncaught Error] ${errorDetail} at ${event.filename}:${event.lineno}`);
   });
 
   window.addEventListener('unhandledrejection', (event) => {
@@ -182,9 +187,7 @@ export function initConsoleInterceptor() {
       return;
     }
 
-    setTimeout(() => {
-      const reason = event.reason ? safeStringify(event.reason) : 'Unknown promise rejection';
-      useLogStore.getState().addLog('error', `[Unhandled Promise Rejection] ${reason}`);
-    }, 0);
+    const reason = event.reason ? safeStringify(event.reason) : 'Unknown promise rejection';
+    queueLog('error', `[Unhandled Promise Rejection] ${reason}`);
   });
 }

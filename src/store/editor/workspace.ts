@@ -60,6 +60,7 @@ export function createWorkspaceSlice({ set, get, initial, history }: SliceContex
     setPanelWidth: (w) => set({ panelWidth: w }),
     sceneVersion: 0,
     undo: () => {
+      if (get().simulationRun?.preview) return;
       const temporal = history().getState();
       if (temporal.pastStates.length === 0) return;
       temporal.pause();
@@ -82,6 +83,7 @@ export function createWorkspaceSlice({ set, get, initial, history }: SliceContex
       temporal.resume();
     },
     redo: () => {
+      if (get().simulationRun?.preview) return;
       const temporal = history().getState();
       if (temporal.futureStates.length === 0) return;
       temporal.pause();
