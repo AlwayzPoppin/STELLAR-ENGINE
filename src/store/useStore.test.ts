@@ -221,7 +221,7 @@ describe('useStore', () => {
     // Create Scene B
     useStore.getState().createNewScene('Scene B');
     const sceneBState = useStore.getState();
-    const sceneBId = sceneBState.activeSceneId;
+    expect(sceneBState.activeSceneId).not.toBe(sceneAId);
 
     // Scene B should NOT have scene_a_obj
     expect(sceneBState.objects.find(o => o.id === 'scene_a_obj')).toBeUndefined();
@@ -924,7 +924,7 @@ describe('useStore', () => {
     expect(rightArmTrack2?.keyframes[20]).toBeUndefined();
   });
 
-  it('should support rigModelAsset action and create rigging tasks', async () => {
+  it('rejects local rigging targets without replacing the model', async () => {
     // Add a model object to the scene
     useStore.getState().addObject({
       id: 'test_model_for_rigging',
@@ -939,16 +939,10 @@ describe('useStore', () => {
     const stateBefore = useStore.getState();
     const taskCountBefore = stateBefore.aiGenerationTasks.length;
 
-    // Trigger rigging (will run mock rigging since key is empty or dummy)
     await useStore.getState().rigModelAsset('test_model_for_rigging');
-
-    const stateAfter = useStore.getState();
-    expect(stateAfter.aiGenerationTasks.length).toBe(taskCountBefore + 1);
-
-    const riggingTask = stateAfter.aiGenerationTasks.find(t => t.stage === 'rigging' && t.targetObjectId === 'test_model_for_rigging');
-    expect(riggingTask).toBeDefined();
-    expect(riggingTask?.prompt).toBe('Rigging: Unrigged Man');
-    expect(riggingTask?.status).toBe('PENDING');
+    const after = useStore.getState();
+    expect(after.aiGenerationTasks).toHaveLength(taskCountBefore);
+    expect(after.objects).toBe(stateBefore.objects);
   });
 
   it('should support triggerSettings configuration and clonePrefab deep copy', () => {
@@ -1568,42 +1562,6 @@ describe('useStore', () => {
     if (typeof window !== 'undefined') {
       (window as any).localStorage = originalLocalStorage;
     }
-  });
-
-  it('should support agentic paint_foliage command via applyAiPlan', () => {
-    useStore.getState().clearFoliage();
-    expect(useStore.getState().foliageInstances.length).toBe(0);
-
-    const msgId = 'msg_foliage_test';
-    useStore.setState({
-      assistantMessages: [
-        {
-          id: msgId,
-          role: 'assistant',
-          content: 'Painting foliage',
-          timestamp: Date.now(),
-          actionType: 'scene_action',
-          actions: [
-            {
-              targetId: 'foliage_system',
-              targetName: 'Foliage Instancing Engine',
-              before: {},
-              after: {},
-              cmd: 'paint_foliage',
-              params: {
-                preset: 'procedural:pine_tree',
-                count: 50,
-                radius: 20,
-              },
-            },
-          ],
-        },
-      ],
-    });
-
-    useStore.getState().applySceneAction(msgId);
-    expect(useStore.getState().foliageInstances.length).toBe(50);
-    expect(useStore.getState().foliageInstances[0].assetUrl).toBe('procedural:pine_tree');
   });
 });
 

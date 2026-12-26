@@ -1,6 +1,33 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { processImportedFile, useAssetStore } from './useAssetStore';
 
+describe('project Content Browser asset collection', () => {
+  it('starts empty and keeps starter references available only in the compatibility lookup', () => {
+    const original = useAssetStore.getState();
+    try {
+      useAssetStore.setState({ assets: [], customAssets: [], assetMap: { ...original.assetMap } });
+      expect(useAssetStore.getState().assets).toEqual([]);
+      expect(useAssetStore.getState().assetMap.brick_wall?.url).toBe('/brick+wall+3d+model.glb');
+      expect(useAssetStore.getState().assetMap.fire_pit?.url).toBe('/Meshy_AI_fire_pit.glb');
+      expect(useAssetStore.getState().assetMap.dirt_ground_2?.url).toBe('/Meshy_AI_dirt_ground_2_0519045015_texture.glb');
+
+      useAssetStore.getState().addAsset({
+        id: 'brick_wall', name: 'Imported Brick', type: 'model', url: 'blob:imported-brick', source: 'system',
+      });
+      expect(useAssetStore.getState().assets).toHaveLength(1);
+      expect(useAssetStore.getState().assets[0].source).toBe('user');
+      expect(useAssetStore.getState().assetMap.brick_wall?.url).toBe('blob:imported-brick');
+      expect(useAssetStore.getState().assetMap['/brick+wall+3d+model.glb']?.id).toBe('brick_wall');
+
+      useAssetStore.getState().deleteAsset('brick_wall');
+      expect(useAssetStore.getState().assets).toEqual([]);
+      expect(useAssetStore.getState().assetMap.brick_wall?.url).toBe('/brick+wall+3d+model.glb');
+    } finally {
+      useAssetStore.setState(original);
+    }
+  });
+});
+
 describe('useAssetStore processImportedFile zero-copy URL creation', () => {
   beforeEach(() => {
     vi.restoreAllMocks();

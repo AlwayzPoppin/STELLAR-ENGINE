@@ -16,3 +16,18 @@ coverage/
 *.cjs
 *.py
 compiled_frag.glsl
+
+# Local test outputs and saved projects
+/node_modules.cachestellar-bundlemovement/
+/artifacts/*
+!/artifacts/root-diagnostics/
+/artifacts/root-diagnostics/*
+!/artifacts/root-diagnostics/README.md
+!/artifacts/root-diagnostics/scripts/
+!/artifacts/root-diagnostics/output/
+/artifacts/root-diagnostics/scripts/*
+!/artifacts/root-diagnostics/scripts/bisect.cjs
+!/artifacts/root-diagnostics/scripts/check_robot_vertices.cjs
+/artifacts/root-diagnostics/output/*
+!/artifacts/root-diagnostics/output/headers.txt
+*.stellar

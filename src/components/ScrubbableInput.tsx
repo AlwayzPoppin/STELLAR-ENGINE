@@ -97,19 +97,39 @@ export const ScrubbableInput = ({ label, value, onChange, step = 0.1, precision 
     };
   }, [isDragging, onChange, step, precision]);
 
+  const getLabelColor = () => {
+    if (isDragging) return 'text-blue-400 drop-shadow-[0_0_6px_rgba(59,130,246,0.7)]';
+    switch (label.toUpperCase()) {
+      case 'X':
+        return 'text-rose-400 group-hover:text-rose-300';
+      case 'Y':
+        return 'text-emerald-400 group-hover:text-emerald-300';
+      case 'Z':
+        return 'text-sky-400 group-hover:text-sky-300';
+      case 'W':
+        return 'text-amber-400 group-hover:text-amber-300';
+      default:
+        return 'text-zinc-400 group-hover:text-zinc-200';
+    }
+  };
+
   return (
-    <div className="relative flex-1">
+    <div className="relative flex-1 group">
       <span
-        className={`absolute left-1.5 top-1/2 -translate-y-1/2 text-[9px] font-bold select-none transition-colors ${isDragging ? 'text-accent cursor-ew-resize' : 'text-text-secondary/50 cursor-ew-resize hover:text-text-primary'}`}
+        className={`absolute left-1.5 top-1/2 -translate-y-1/2 text-[10px] font-bold font-mono select-none transition-all cursor-ew-resize px-0.5 py-0.5 rounded ${getLabelColor()}`}
         onPointerDown={handlePointerDown}
         onMouseDown={handlePointerDown as any}
-        style={{ filter: isDragging ? 'drop-shadow(0 0 2px #38bdf8)' : 'none' }}
+        title={`Drag horizontally to adjust ${label}`}
       >
         {label}
       </span>
       <input
         type="number"
-        className={`w-full bg-bg-deep border text-text-primary pl-4 pr-1 py-1 rounded-[4px] text-right font-mono text-[11px] focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none transition-all ${isDragging ? 'border-accent/50' : 'border-border'}`}
+        className={`w-full bg-zinc-900/90 hover:bg-zinc-900 text-zinc-100 pl-5 pr-1.5 py-1 rounded-md text-right font-mono text-[11px] border transition-all duration-150 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 ${
+          isDragging
+            ? 'border-blue-500/80 bg-blue-950/20 text-blue-100 shadow-[0_0_8px_rgba(59,130,246,0.25)]'
+            : 'border-zinc-800/90 hover:border-zinc-700'
+        }`}
         value={value}
         step={step}
         onChange={(e) => {

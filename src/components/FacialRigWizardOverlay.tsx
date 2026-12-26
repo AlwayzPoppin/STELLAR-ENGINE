@@ -1,9 +1,9 @@
-import React, { useState, useRef, useMemo, useEffect } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { useThree, useFrame } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { useStore } from '../store/useStore';
-import { FACIAL_LANDMARKS, FacialLandmarkDef, getMirroredPosition } from '../utils/FacialLandmarks';
+import { FACIAL_LANDMARKS, getMirroredPosition } from '../utils/FacialLandmarks';
 import {
   Check,
   ChevronRight,

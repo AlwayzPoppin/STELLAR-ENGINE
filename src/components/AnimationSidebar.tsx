@@ -1,5 +1,5 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { useStore, SceneObject } from '../store/useStore';
+import { useState, useMemo } from 'react';
+import { useStore, isAnimationTarget, animationTarget } from '../store/useStore';
 import * as THREE from 'three';
 import {
   Eye,
@@ -7,8 +7,6 @@ import {
   FolderTree,
   Smile,
   SlidersHorizontal,
-  ChevronDown,
-  ChevronRight,
   Trash2,
   Settings,
   Flame,
@@ -29,21 +27,17 @@ import { IRIS_COLOR_PRESETS } from '../utils/EyeGeometryLibrary';
 import { FACIAL_LANDMARKS } from '../utils/FacialLandmarks';
 
 export default function AnimationSidebar() {
-  const { isLoaded: isRegistryLoaded } = useAnimationRegistry();
+  useAnimationRegistry();
   const {
     objects,
-    selectedIds,
-    selectObject,
+    animationMode,
     updateObject,
     activeClonedScene,
     activeSkeleton,
-    animationTargetId,
     selectedBoneId,
     tracks,
     updateKeyframe,
     setTracks,
-    addObject,
-    deleteObject,
     facialFocusMode,
     setFacialFocusMode,
     generateFacialRig,
@@ -75,16 +69,10 @@ export default function AnimationSidebar() {
   const [confirmRemoveFacialRig, setConfirmRemoveFacialRig] = useState(false);
   const [confirmRemoveEyeRig, setConfirmRemoveEyeRig] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<'bone' | 'face' | 'paint'>('bone');
-
-  // Unidirectional sync from activeTool to activeTab (handles external tool changes)
-  useEffect(() => {
-    if ((activeTool as string) === 'weightPaint') {
-      setActiveTab('paint');
-    } else {
-      setActiveTab((prev) => (prev === 'paint' ? 'bone' : prev));
-    }
-  }, [activeTool]);
+  const targetObj = useStore(animationTarget);
+  const targets = useMemo(() => objects.filter(o => isAnimationTarget(o, objects)), [objects]);
+  const painting = activeTool === 'weightPaint';
+  const rigging = animationMode === 'rig';
 
   // Extract all bones for rigging
   const bonesList = useMemo(() => {
@@ -97,38 +85,10 @@ export default function AnimationSidebar() {
       });
     }
     return list.sort();
-  }, [activeClonedScene]);
+  }, [activeClonedScene, activeSkeleton]);
 
 
 
-  // Resolve target object for animation:
-  // 1. Explicit animationTargetId
-  // 2. Currently selected object in viewport
-  // 3. Fallback to first scene model/mesh
-  const targetObj = useMemo(() => {
-    if (animationTargetId) {
-      const found = objects.find((o) => o.id === animationTargetId);
-      if (found) return found;
-    }
-    if (selectedIds.length === 1) {
-      const found = objects.find((o) => o.id === selectedIds[0]);
-      if (found) return found;
-    }
-    return objects.find(
-      (o) =>
-        ['mesh', 'gltf', 'obj', 'fbx', 'csg', 'group'].includes(o.type) &&
-        !o.id.startsWith('obj_sun') &&
-        !o.id.startsWith('obj_moon')
-    );
-  }, [objects, animationTargetId, selectedIds]);
-
-  useEffect(() => {
-    if (targetObj && targetObj.id !== animationTargetId) {
-      useStore.getState().setAnimationTargetId(targetObj.id);
-    }
-  }, [targetObj?.id, animationTargetId]);
-
-  // Extract all unique morph targets on the active cloned scene
   const availableMorphTargets = useMemo(() => {
     if (targetObj?.availableMorphs) {
       return targetObj.availableMorphs;
@@ -146,11 +106,17 @@ export default function AnimationSidebar() {
     return Array.from(names).sort();
   }, [activeClonedScene, targetObj?.availableMorphs]);
 
-  // Auto-initialize facialExpressionRig for the target object if not present
-  useEffect(() => {
-    if (!targetObj) return;
-    if (targetObj.facialExpressionRig) return;
+  const canExpress = !!targetObj && !!activeClonedScene && (bonesList.length > 0 ||
+    availableMorphTargets.length > 0 || targetObj.hasFacialRig || !!targetObj.facialExpressionRig);
+  const modes = [
+    { id: 'animate', label: 'Animate', icon: Key },
+    { id: 'rig', label: 'Rig', icon: FolderTree },
+    { id: 'expressions', label: 'Expressions', icon: Smile },
+  ] as const;
 
+  // Preview inferred mappings without changing the scene on workspace entry.
+  const expressionRig = useMemo(() => {
+    if (targetObj?.facialExpressionRig) return targetObj.facialExpressionRig;
     const morphs = availableMorphTargets;
     const findMorph = (queries: string[]) => {
       return morphs.find((m) => queries.some((q) => m.toLowerCase().includes(q))) || '';
@@ -217,8 +183,8 @@ export default function AnimationSidebar() {
       },
     };
 
-    updateObject(targetObj.id, { facialExpressionRig: defaultRig });
-  }, [targetObj, availableMorphTargets, bonesList, updateObject]);
+    return defaultRig;
+  }, [targetObj, availableMorphTargets, bonesList]);
 
   // Helper to add keyframe for an expression channel
   const handleKeyframeExpression = (exprKey: string, value: number) => {
@@ -288,38 +254,30 @@ export default function AnimationSidebar() {
   };
 
   return (
-    <div className="flex-1 flex flex-col h-full bg-[#111116] border-l border-border select-none">
+    <div className="flex-1 flex flex-col h-full bg-[#0d0f12] border-l border-zinc-800/80 select-none">
       {/* Target Model Select Indicator */}
-      <div className="p-3 bg-bg-panel/40 border-b border-border/80 flex flex-col gap-1.5">
+      <div className="p-3 bg-zinc-950/60 border-b border-zinc-800/80 flex flex-col gap-1.5 shrink-0">
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-text-secondary uppercase font-semibold tracking-wider font-mono">
-            Animation Target Model
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.9)]" />
+            <span className="text-[10px] text-zinc-300 uppercase font-bold tracking-wider font-mono">
+              Animation target
+            </span>
+          </div>
           {targetObj && (
-            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded bg-accent/20 text-accent font-semibold font-mono">
+            <span className="text-[9px] uppercase px-1.5 py-0.5 rounded-full bg-blue-950/50 border border-blue-800/60 text-blue-400 font-semibold font-mono">
               {targetObj.type.toUpperCase()}
             </span>
           )}
         </div>
         <select
+          aria-label="Animation target"
           value={targetObj?.id || ''}
-          onChange={(e) => {
-            const newId = e.target.value || null;
-            useStore.getState().setAnimationTargetId(newId);
-            if (newId) {
-              useStore.getState().selectObject(newId);
-            }
-          }}
-          className="w-full bg-bg-deep border border-border text-text-primary px-2 py-1.5 rounded-[4px] text-[11px] font-mono focus:border-accent focus:outline-none transition-colors cursor-pointer"
+          onChange={e => useStore.getState().setAnimationTargetId(e.target.value || null)}
+          className="w-full bg-zinc-900 border border-zinc-800 text-zinc-200 px-2 py-1.5 rounded-lg text-[11px] font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500/40 focus:outline-none transition-colors cursor-pointer"
         >
-          <option value="">-- No Model Selected --</option>
-          {objects
-            .filter(
-              (o) =>
-                ['mesh', 'gltf', 'obj', 'fbx', 'csg', 'group'].includes(o.type) &&
-                !o.id.startsWith('obj_sun') &&
-                !o.id.startsWith('obj_moon')
-            )
+          <option value="">Select a model</option>
+          {targets
             .map((o) => (
               <option key={o.id} value={o.id}>
                 {o.name} ({o.type.toUpperCase()})
@@ -328,57 +286,34 @@ export default function AnimationSidebar() {
         </select>
       </div>
 
-      {/* Tab Switcher Buttons */}
-      <div className="flex bg-bg-deep border-b border-border p-1">
-        <button
-          onClick={() => {
-            setActiveTab('bone');
-            if ((activeTool as string) === 'weightPaint') setActiveTool('select');
-          }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
-            activeTab === 'bone'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-          }`}
-        >
-          <FolderTree size={12} />
-          Bones
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('face');
-            if ((activeTool as string) === 'weightPaint') setActiveTool('select');
-          }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
-            activeTab === 'face'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-          }`}
-        >
-          <Smile size={12} />
-          Facial
-        </button>
-        <button
-          onClick={() => {
-            setActiveTab('paint');
-            if ((activeTool as string) !== 'weightPaint') setActiveTool('weightPaint');
-          }}
-          className={`flex-1 flex items-center justify-center gap-1 py-1.5 px-2 rounded-[4px] text-[10px] font-medium transition-all cursor-pointer ${
-            activeTab === 'paint'
-              ? 'bg-accent text-white shadow-md'
-              : 'text-text-secondary hover:text-text-primary hover:bg-white/5'
-          }`}
-        >
-          <Paintbrush size={12} />
-          Weight Paint
-        </button>
-      </div>
+      {targetObj && (
+        <nav aria-label="Animation tools" className="flex flex-wrap gap-1 p-2 border-b border-zinc-800">
+          {modes.filter(mode => mode.id !== 'expressions' || canExpress).map(({ id, label, icon: Icon }) => (
+            <button key={id} aria-pressed={animationMode === id}
+              onClick={() => {
+                if (facialWizardState.active && id !== 'expressions') useStore.getState().cancelFacialRigWizard();
+                useStore.setState({ animationMode: id, activeTool: 'select', facialFocusMode: false });
+              }}
+              className={`flex-1 flex items-center justify-center gap-1 px-2 py-1.5 rounded-md text-[11px] font-medium ${animationMode === id ? 'bg-blue-600 text-white' : 'hover:bg-zinc-800 text-zinc-300'}`}>
+              <Icon size={12} />{label}
+            </button>
+          ))}
+        </nav>
+      )}
 
       {/* Scrollable Panel Area */}
       <div className="flex-1 overflow-y-auto custom-scrollbar p-3 flex flex-col gap-4">
-        {activeTab === 'bone' ? (
-          /* ─── BONE RIGGING TAB ─── */
+        {!targetObj ? (
+          <p className="text-xs text-zinc-400 leading-relaxed">{targets.length
+            ? 'Choose a model above to see its clips, bones and timeline.'
+            : 'Add a model or mesh in Build, then return here to animate it.'}</p>
+        ) : !activeClonedScene ? (
+          <p className="text-xs text-zinc-400">Waiting for the model. If it does not load, check its source in Build.</p>
+        ) : rigging && !painting ? (
           <div className="flex flex-col gap-4">
+            <button onClick={() => setActiveTool('weightPaint')} className="flex items-center gap-2 p-2 rounded border border-zinc-700 text-xs text-zinc-200 hover:bg-zinc-800">
+              <Paintbrush size={14} /> Weight Paint
+            </button>
             {targetObj && (!activeSkeleton || activeSkeleton.length === 0) && (
               <div className="bg-bg-panel/30 border border-fuchsia-500/30 p-3 rounded-lg flex flex-col gap-2.5">
                 <div className="flex items-center justify-between">
@@ -417,7 +352,11 @@ export default function AnimationSidebar() {
               </div>
             )}
 
-            {targetObj && activeSkeleton && activeSkeleton.length > 0 && (
+            {activeSkeleton.length > 0 && <p className="text-xs text-zinc-400">Select a bone in the hierarchy to edit its structure or bind pose.</p>}
+          </div>
+        ) : !painting && (animationMode === 'animate' || !canExpress) ? (
+          <div className="flex flex-col gap-4">
+            {activeSkeleton.length > 0 && (
               <div className="bg-bg-panel/30 border border-border/60 p-3 rounded-lg flex flex-col gap-2">
                 <span className="text-[10px] text-text-secondary uppercase font-semibold font-mono">
                   Symmetry Actions
@@ -578,7 +517,9 @@ export default function AnimationSidebar() {
               );
             })()}
 
-            {selectedBoneId ? (
+            {!activeSkeleton.length ? (
+              <p className="text-xs text-zinc-400">Use Rig to add bones for posing.</p>
+            ) : selectedBoneId ? (
               <div className="bg-bg-panel/20 border border-border/60 p-3 rounded-lg flex flex-col gap-3">
                 <div className="flex items-center justify-between border-b border-border/40 pb-2">
                   <div className="flex flex-col">
@@ -593,7 +534,7 @@ export default function AnimationSidebar() {
                 </div>
 
                 <p className="text-[10px] text-text-secondary italic">
-                  Use the transform tools (W/E/R) in the viewport to move, rotate, and scale this bone. Poses are recorded as keyframes in the timeline.
+                  Use the transform tools (2/3/4) in the viewport to move, rotate, and scale this bone. Poses are recorded as keyframes in the timeline.
                 </p>
 
                 {/* Snapping Sockets Note */}
@@ -613,12 +554,12 @@ export default function AnimationSidebar() {
                   No Bone Selected
                 </span>
                 <p className="text-[10px] text-text-secondary/70 mt-1 max-w-[180px]">
-                  Select a bone from the left hierarchy or click one in the viewport to start rigging.
+                  Select a bone from the left hierarchy or click one in the viewport to pose it.
                 </p>
               </div>
             )}
           </div>
-        ) : activeTab === 'face' ? (
+        ) : !painting ? (
           /* ─── FACIAL FEATURES SUITE TAB ─── */
           <div className="flex flex-col gap-4">
             {targetObj ? (
@@ -1222,7 +1163,6 @@ export default function AnimationSidebar() {
                     Facial Expression Rig
                   </span>
 
-                  {targetObj.facialExpressionRig ? (
                     <div className="flex flex-col gap-3.5 pt-1">
                       {Object.entries({
                         smileFrown: { label: 'Smile / Frown', min: -1, max: 1, step: 0.01, isBidirectional: true },
@@ -1230,8 +1170,8 @@ export default function AnimationSidebar() {
                         browsRaise: { label: 'Brows Raise / Lower', min: -1, max: 1, step: 0.01, isBidirectional: true },
                         eyesSquint: { label: 'Eyes Wide / Squint', min: -1, max: 1, step: 0.01, isBidirectional: true }
                       }).map(([key, info]) => {
-                        const rigVal = targetObj.facialExpressionRig!.values[key as keyof typeof targetObj.facialExpressionRig.values] ?? 0;
-                        const mapping = targetObj.facialExpressionRig!.mappings[key as keyof typeof targetObj.facialExpressionRig.mappings] as any;
+                        const rigVal = expressionRig.values[key as keyof typeof expressionRig.values] ?? 0;
+                        const mapping = expressionRig.mappings[key as keyof typeof expressionRig.mappings] as any;
                         const trackName = `expression_${key}`;
                         const hasKeyframe = tracks.some(
                           (t) => t.boneName === trackName && t.property === 'expression' && t.keyframes[roundedFrame] !== undefined
@@ -1295,7 +1235,7 @@ export default function AnimationSidebar() {
                               className="w-full accent-purple-500 h-1 rounded-lg bg-neutral-800 appearance-none cursor-pointer"
                               value={rigVal}
                               onChange={(e) => {
-                                const currentRig = targetObj.facialExpressionRig!;
+                                const currentRig = expressionRig;
                                 updateObject(targetObj.id, {
                                   facialExpressionRig: {
                                     ...currentRig,
@@ -1318,7 +1258,7 @@ export default function AnimationSidebar() {
                                     className="bg-bg-deep border border-border text-text-primary px-1 py-0.5 rounded text-[10px] outline-none cursor-pointer"
                                     value={mapping.type}
                                     onChange={(e) => {
-                                      const currentRig = targetObj.facialExpressionRig!;
+                                      const currentRig = expressionRig;
                                       const updatedMappings = { ...currentRig.mappings };
                                       updatedMappings[key as keyof typeof currentRig.mappings] = {
                                         ...mapping,
@@ -1348,7 +1288,7 @@ export default function AnimationSidebar() {
                                         className="w-full bg-bg-deep border border-border text-text-primary px-1.5 py-1 rounded text-[10px] outline-none cursor-pointer"
                                         value={mapping.morphUp || ''}
                                         onChange={(e) => {
-                                          const currentRig = targetObj.facialExpressionRig!;
+                                          const currentRig = expressionRig;
                                           const updatedMappings = { ...currentRig.mappings };
                                           updatedMappings[key as keyof typeof currentRig.mappings] = {
                                             ...mapping,
@@ -1377,7 +1317,7 @@ export default function AnimationSidebar() {
                                           className="w-full bg-bg-deep border border-border text-text-primary px-1.5 py-1 rounded text-[10px] outline-none cursor-pointer"
                                           value={mapping.morphDown || ''}
                                           onChange={(e) => {
-                                            const currentRig = targetObj.facialExpressionRig!;
+                                            const currentRig = expressionRig;
                                             const updatedMappings = { ...currentRig.mappings };
                                             updatedMappings[key as keyof typeof currentRig.mappings] = {
                                               ...mapping,
@@ -1408,7 +1348,7 @@ export default function AnimationSidebar() {
                                         className="w-full bg-bg-deep border border-border text-text-primary px-1.5 py-1 rounded text-[10px] outline-none cursor-pointer"
                                         value={mapping.boneName || ''}
                                         onChange={(e) => {
-                                          const currentRig = targetObj.facialExpressionRig!;
+                                          const currentRig = expressionRig;
                                           const updatedMappings = { ...currentRig.mappings };
                                           updatedMappings[key as keyof typeof currentRig.mappings] = {
                                             ...mapping,
@@ -1436,7 +1376,7 @@ export default function AnimationSidebar() {
                                         className="bg-bg-deep border border-border text-text-primary px-1 py-0.5 rounded text-[10px] outline-none cursor-pointer"
                                         value={mapping.property || 'rotation'}
                                         onChange={(e) => {
-                                          const currentRig = targetObj.facialExpressionRig!;
+                                          const currentRig = expressionRig;
                                           const updatedMappings = { ...currentRig.mappings };
                                           updatedMappings[key as keyof typeof currentRig.mappings] = {
                                             ...mapping,
@@ -1463,7 +1403,7 @@ export default function AnimationSidebar() {
                                         className="bg-bg-deep border border-border text-text-primary px-1 py-0.5 rounded text-[10px] outline-none cursor-pointer"
                                         value={mapping.axis || 'x'}
                                         onChange={(e) => {
-                                          const currentRig = targetObj.facialExpressionRig!;
+                                          const currentRig = expressionRig;
                                           const updatedMappings = { ...currentRig.mappings };
                                           updatedMappings[key as keyof typeof currentRig.mappings] = {
                                             ...mapping,
@@ -1492,7 +1432,7 @@ export default function AnimationSidebar() {
                                         className="w-16 bg-bg-deep border border-border text-text-primary px-1 py-0.5 rounded text-[10px] text-center outline-none font-mono"
                                         value={mapping.multiplier ?? 1.0}
                                         onChange={(e) => {
-                                          const currentRig = targetObj.facialExpressionRig!;
+                                          const currentRig = expressionRig;
                                           const updatedMappings = { ...currentRig.mappings };
                                           updatedMappings[key as keyof typeof currentRig.mappings] = {
                                             ...mapping,
@@ -1515,11 +1455,6 @@ export default function AnimationSidebar() {
                         );
                       })}
                     </div>
-                  ) : (
-                    <div className="text-center py-4 text-[10px] text-text-secondary">
-                      Loading and pre-configuring facial expression rig...
-                    </div>
-                  )}
                 </div>
               </>
             ) : (
@@ -1531,6 +1466,7 @@ export default function AnimationSidebar() {
         ) : (
           /* ─── WEIGHT PAINT TAB ─── */
           <div className="flex flex-col gap-4">
+            <button className="text-xs text-blue-400 self-start" onClick={() => setActiveTool('select')}>Done painting</button>
             {!targetObj ? (
               <div className="text-center py-6 text-[10px] text-text-secondary">
                 Select a model to configure weight painting.
@@ -1738,7 +1674,6 @@ export default function AnimationSidebar() {
                 {/* Quick Tips */}
                 <div className="text-[9px] text-text-secondary/60 bg-bg-deep/30 border border-border/50 rounded-lg p-2.5 space-y-1">
                   <div className="font-semibold text-text-secondary text-[10px]">Weight Paint Quick Tips:</div>
-                  <div>• Press <span className="font-mono text-text-primary bg-bg-deep px-1 py-0.5 rounded border border-border">B</span> to toggle weight paint mode.</div>
                   <div>• <span className="text-yellow-400 font-semibold">Click and drag</span> to paint effect weights onto model vertices.</div>
                   <div>• <span className="text-red-400 font-semibold">Red</span> = Electrical, <span className="text-emerald-400 font-semibold">Green</span> = Sway, <span className="text-blue-400 font-semibold">Blue</span> = Glow, <span className="text-fuchsia-400 font-semibold">Magenta</span> = Jiggle.</div>
                   <div>• Switch to <strong>Erase</strong> mode to remove painted weights.</div>

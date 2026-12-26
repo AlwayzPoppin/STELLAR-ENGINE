@@ -1,14 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import * as THREE from 'three';
-import { useStore, syncActiveClonedScenePose } from '../store/useStore';
+import { useStore } from '../store/useStore';
 
 describe('Three.js Skeleton / Zundo History Synchronization', () => {
   let mockScene: THREE.Group;
   let mockBone: THREE.Bone;
 
   beforeEach(() => {
-    (useStore as any).temporal?.getState()?.clear();
-
     mockScene = new THREE.Group();
     mockBone = new THREE.Bone();
     mockBone.name = 'RightArm';
@@ -18,6 +16,12 @@ describe('Three.js Skeleton / Zundo History Synchronization', () => {
     mockScene.add(mockBone);
 
     useStore.setState({
+      // Scene sync discards the live rig when the timeline owner no longer exists.
+      objects: [{
+        id: 'test_char', name: 'Character', type: 'gltf', activeAnimation: 'Reach',
+        position: [0, 0, 0], rotation: [0, 0, 0], scale: [1, 1, 1],
+      }],
+      timelineOwner: 'test_char',
       activeClonedScene: mockScene,
       animationTargetId: 'test_char',
       currentFrame: 0,
@@ -40,6 +44,7 @@ describe('Three.js Skeleton / Zundo History Synchronization', () => {
         },
       ],
     });
+    useStore.temporal.getState().clear();
   });
 
   it('should interpolate and synchronize live Three.js bone transforms at currentFrame', () => {

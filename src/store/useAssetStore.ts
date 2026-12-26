@@ -1,12 +1,14 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { AssetStagingManager } from '../utils/AssetStagingManager';
+import { isOrphanedBlobUrl } from '../utils/blobRegistry';
+import { saveAssetFile, deleteAssetFile, restoreAllAssetFiles } from '../utils/AssetFileManager';
 
 export type Asset = {
   id: string;
   name: string;
   type: 'material' | 'model' | 'scene' | 'script' | 'image' | 'audio' | 'prefab' | 'primitive_prefab';
   url?: string;
+  scriptLanguage?: string;
   content?: string; // For script assets — the raw JS source
   category?: 'Models' | 'Textures' | 'Materials' | 'Scripts' | 'Audio' | 'Prefabs' | 'Scenes';
   thumbnailUrl?: string;
@@ -15,6 +17,9 @@ export type Asset = {
   primitiveType?: string;
   material?: any;
   scale?: [number, number, number];
+  fileKey?: string;
+  fileSize?: number;
+  mimeType?: string;
 };
 
 export function processImportedFile(file: File): Promise<Asset> {
@@ -88,30 +93,35 @@ export function processImportedFile(file: File): Promise<Asset> {
         reader.readAsText(file);
       }
     } else {
-      // Zero-copy instantaneous Blob URL creation for 3D models, textures, and audio
-      const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
-        ? URL.createObjectURL(file)
-        : '';
+      const assetId = crypto.randomUUID();
+      const fileKey = `file_${assetId}`;
 
-      const asset: Asset = {
-        id: crypto.randomUUID(),
-        name: file.name,
-        type,
-        category,
-        url,
-        thumbnailUrl: type === 'image' ? url : undefined,
-        source: 'user',
-      };
-      useAssetStore.getState().addAsset(asset);
-      resolve(asset);
+      // Publish the asset only once its bytes have committed.
+      saveAssetFile(fileKey, file).then(({liveUrl: url}) => {
+        const asset: Asset = {
+          id: assetId,
+          fileKey,
+          name: file.name,
+          type,
+          category,
+          url,
+          thumbnailUrl: type === 'image' ? url : undefined,
+          source: 'user',
+          fileSize: file.size,
+        };
+
+        useAssetStore.getState().addAsset(asset);
+        resolve(asset);
+      }).catch(reject);
     }
   });
 }
 
-const buildAssetMap = (assets: Asset[]): Record<string, Asset> => {
+export const buildAssetMap = (assets: Asset[]): Record<string, Asset> => {
   const map: Record<string, Asset> = {};
-  for (let i = 0; i < assets.length; i++) {
-    const a = assets[i];
+  // Compatibility lookup only: legacy IDs/URLs never populate the browser.
+  // Project assets override a legacy entry when they reuse its ID or URL.
+  for (const a of [...LEGACY_STARTER_ASSETS, ...assets]) {
     map[a.id] = a;
     if (a.url) {
       map[a.url] = a;
@@ -124,17 +134,15 @@ interface AssetStore {
   assets: Asset[];
   customAssets: Asset[];
   assetMap: Record<string, Asset>;
-  isLoading: boolean;
   error: string | null;
   hasHydrated: boolean;
   setHasHydrated: (val: boolean) => void;
   addAsset: (asset: Asset) => void;
   deleteAsset: (id: string) => void;
   updateAsset: (id: string, updates: Partial<Asset>) => void;
-  fetchAssets: (page?: number, limit?: number) => Promise<void>;
 }
 
-const DEFAULT_ASSETS: Asset[] = [
+const LEGACY_STARTER_ASSETS: Asset[] = [
   { id: 'fire_pit', name: 'Fire Pit', type: 'model', url: '/Meshy_AI_fire_pit.glb', category: 'Models', source: 'system' },
   { id: 'long_grass', name: 'Long Grass', type: 'model', url: '/Meshy_AI_long_grass_0519031509_texture.glb', category: 'Models', source: 'system' },
   { id: 'short_grass', name: 'Short Grass', type: 'model', url: '/Meshy_AI_short_grass_0519031623_texture.glb', category: 'Models', source: 'system' },
@@ -303,13 +311,22 @@ const getStorageEngine = (): any => {
   };
 };
 
+let isReferenced: (asset: Asset) => boolean = () => false;
+export function protectAssetReferences(check: typeof isReferenced) {
+  isReferenced = check;
+}
+
+export const restoredFiles = new Map<string,string>();
+export function replaceAssets(assets: Asset[]) {
+  useAssetStore.setState({ assets, customAssets: assets, assetMap: buildAssetMap(assets) });
+}
+
 export const useAssetStore = create<AssetStore>()(
   persist(
     (set) => ({
-      assets: [...DEFAULT_ASSETS],
+      assets: [],
       customAssets: [],
-      assetMap: buildAssetMap(DEFAULT_ASSETS),
-      isLoading: false,
+      assetMap: buildAssetMap([]),
       error: null,
       hasHydrated: false,
       setHasHydrated: (val) => set({ hasHydrated: val }),
@@ -317,41 +334,28 @@ export const useAssetStore = create<AssetStore>()(
         set((state) => {
           const assetWithSource = { ...asset, source: 'user' as const };
           const updatedCustom = [...state.customAssets, assetWithSource];
-          // Filter out duplicates if any
-          const customIds = new Set(updatedCustom.map((a) => a.id));
-          const baseAssets = DEFAULT_ASSETS.filter((a) => !customIds.has(a.id));
-          const mergedAssets = [...baseAssets, ...updatedCustom];
           return {
             customAssets: updatedCustom,
-            assets: mergedAssets,
-            assetMap: buildAssetMap(mergedAssets),
+            assets: updatedCustom,
+            assetMap: buildAssetMap(updatedCustom),
           };
         }),
       deleteAsset: (id) =>
         set((state) => {
-          const isDefault = DEFAULT_ASSETS.some((a) => a.id === id);
-          if (isDefault) {
-            // Can't delete defaults, but we filter it out of assets array at runtime
-            const nextAssets = state.assets.filter((a) => a.id !== id);
-            return {
-              assets: nextAssets,
-              assetMap: buildAssetMap(nextAssets),
-              error: null,
-            };
-          }
-          const exists = state.customAssets.some((a) => a.id === id);
-          if (!exists) {
+          const target = state.customAssets.find((a) => a.id === id);
+          if (!target) {
             console.warn(`Asset with ID ${id} not found.`);
             return { error: `Asset with ID ${id} not found.` };
           }
+          if (isReferenced(target)) return { error: 'Asset in use' };
+          const keyToDelete = target.fileKey || target.id;
+          deleteAssetFile(keyToDelete).catch(() => {});
+
           const updatedCustom = state.customAssets.filter((a) => a.id !== id);
-          const customIds = new Set(updatedCustom.map((a) => a.id));
-          const baseAssets = DEFAULT_ASSETS.filter((a) => !customIds.has(a.id));
-          const mergedAssets = [...baseAssets, ...updatedCustom];
           return {
             customAssets: updatedCustom,
-            assets: mergedAssets,
-            assetMap: buildAssetMap(mergedAssets),
+            assets: updatedCustom,
+            assetMap: buildAssetMap(updatedCustom),
             error: null,
           };
         }),
@@ -375,60 +379,69 @@ export const useAssetStore = create<AssetStore>()(
             assetMap: buildAssetMap(updatedAssets),
           };
         }),
-      fetchAssets: async (page = 1, limit = 20) => {
-        try {
-          set({ isLoading: true, error: null });
-          const response = await fetch(`/api/assets?page=${page}&limit=${limit}`);
-          if (!response.ok) {
-            throw new Error('Network response was not ok');
-          }
-          const data = await response.json();
-          // Merge custom assets on top of fetched API assets
-          set((state) => {
-            const customIds = new Set(state.customAssets.map((a) => a.id));
-            const apiAssets = data.filter((a: Asset) => !customIds.has(a.id));
-            const mergedAssets = [...apiAssets, ...state.customAssets];
-            return {
-              assets: mergedAssets,
-              assetMap: buildAssetMap(mergedAssets),
-              isLoading: false,
-            };
-          });
-        } catch (error: any) {
-          console.error('Failed to fetch assets:', error);
-          set({ isLoading: false, error: error.message || 'Failed to fetch assets' });
-        }
-      },
     }),
     {
       name: 'stellar-engine-assets-store',
       storage: getStorageEngine(),
       partialize: (state) => ({ customAssets: state.customAssets } as any),
-      onRehydrateStorage: () => (state) => {
+      onRehydrateStorage: () => (state, error) => {
+        if (error) {
+          queueMicrotask(() => useAssetStore.setState({ hasHydrated: true, error: 'Asset recovery failed' }));
+          return;
+        }
         if (state) {
-          const runHydration = () => {
-            const customIds = new Set((state.customAssets || []).map((a) => a.id));
-            const baseAssets = DEFAULT_ASSETS.filter((a) => !customIds.has(a.id));
-            const mergedAssets = [...baseAssets, ...(state.customAssets || [])];
-            const map = buildAssetMap(mergedAssets);
-            
-            if (typeof useAssetStore !== 'undefined') {
-              useAssetStore.setState({ assets: mergedAssets, assetMap: map, hasHydrated: true });
-            } else {
-              Object.assign(state, { assets: mergedAssets, assetMap: map, hasHydrated: true });
+          const runHydration = async () => {
+            // Restore fresh live Blob URLs from persistent IndexedDB file cache
+            let restoredUrlMap = new Map<string, string>();
+            try {
+              restoredUrlMap = await restoreAllAssetFiles();
+            } catch (err) {
+              console.warn('[AssetFileManager] Error during restoreAllAssetFiles:', err);
             }
 
-            // Stagger starter model pre-warming after initial boot to prevent main thread frame drops
-            if (typeof window !== 'undefined') {
-              setTimeout(() => {
-                const starterModels = mergedAssets.filter((a) => a.type === 'model' && a.url);
-                starterModels.slice(0, 3).forEach((a) => {
-                  if (a.url) {
-                    AssetStagingManager.stageAsset(a.url, 'gltf').catch(() => {});
-                  }
+            for (const [key,url] of restoredUrlMap) restoredFiles.set(key,url);
+            const rawCustom = state.customAssets || [];
+            const validCustomAssets: Asset[] = [];
+
+            for (const a of rawCustom) {
+              const fileKey = a.fileKey || a.id;
+              const restoredUrl = restoredUrlMap.get(fileKey) || restoredUrlMap.get(a.id);
+              if (restoredUrl) {
+                if (a.url?.startsWith('blob:')) restoredFiles.set(a.url, restoredUrl);
+                restoredFiles.set(a.id, restoredUrl);
+                validCustomAssets.push({
+                  ...a,
+                  fileKey,
+                  url: restoredUrl,
+                  thumbnailUrl: a.type === 'image' ? restoredUrl : a.thumbnailUrl,
                 });
-              }, 1500);
+              } else if (a.url && !isOrphanedBlobUrl(a.url)) {
+                // Valid static or active session URL
+                validCustomAssets.push(a);
+              } else if (a.type === 'script' && typeof a.content === 'string') {
+                // Script asset with inline code
+                validCustomAssets.push(a);
+              } else if (
+                (a.type === 'material' && a.material) ||
+                ((a.type === 'prefab' || a.type === 'primitive_prefab') && (a.geometry || a.primitiveType || a.material))
+              ) {
+                // Keep data-backed project assets that do not need a file URL.
+                validCustomAssets.push(a);
+              }
+              else if (a.fileKey || a.url) {
+                // Keep the identity of unavailable files for relinking.
+                validCustomAssets.push({ ...a, url: undefined, thumbnailUrl: undefined });
+              }
             }
+
+            const map = buildAssetMap(validCustomAssets);
+            
+            if (typeof useAssetStore !== 'undefined') {
+              useAssetStore.setState({ assets: validCustomAssets, assetMap: map, customAssets: validCustomAssets, hasHydrated: true });
+            } else {
+              Object.assign(state, { assets: validCustomAssets, assetMap: map, customAssets: validCustomAssets, hasHydrated: true });
+            }
+
           };
 
           runHydration();

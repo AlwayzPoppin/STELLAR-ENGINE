@@ -469,7 +469,7 @@ class TextureManagerClass {
         const wrapT = options.wrapT ?? THREE.RepeatWrapping;
 
         let instanceTex: THREE.Texture;
-        if ((baseTex as any).isCompressedTexture || (baseTex as any).mipmaps) {
+        if ((baseTex as THREE.CompressedTexture).isCompressedTexture) {
           const compTex = baseTex as THREE.CompressedTexture;
           instanceTex = new THREE.CompressedTexture(
             compTex.mipmaps,

@@ -1,6 +1,8 @@
+import { animationTarget } from '../store/useStore';
+import { registerShortcutContext } from '../hooks/useEditorKeyboard';
 import * as React from 'react';
 import * as THREE from 'three';
-import { Play, Pause, Square, SkipBack, ChevronLeft, ChevronRight, Filter, ListFilter, Trash2, Key, Save, RotateCcw, Repeat } from 'lucide-react';
+import { Play, Pause, Square, SkipBack, ChevronLeft, ChevronRight, Filter, Trash2, Key, Save, RotateCcw, Repeat } from 'lucide-react';
 import { useStore, AnimationTrack } from '../store/useStore';
 import { toast } from '../store/useToastStore';
 import { usePanelResizer } from '../hooks/usePanelResizer';
@@ -106,6 +108,7 @@ const BoneHeaderRow = React.memo(function BoneHeaderRow({
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickedFrame = Math.max(0, Math.min(maxFrames, Math.floor(clickX / frameWidth)));
+    setSelectedBoneId(boneName);
     setCurrentFrame(clickedFrame);
   };
 
@@ -117,14 +120,14 @@ const BoneHeaderRow = React.memo(function BoneHeaderRow({
   };
 
   return (
-    <div className="flex h-7 bg-neutral-900/30 border-b border-border/40 hover:bg-neutral-800/10">
+    <div data-animation-bone={boneName} className="flex h-7 bg-zinc-950/50 border-b border-zinc-800/60 hover:bg-zinc-900/30">
       <div
         style={{ width: `${outlinerWidth}px` }}
         onClick={() => setSelectedBoneId(boneName)}
-        className={`sticky left-0 z-20 h-full border-r border-border/40 flex items-center px-3 cursor-pointer select-none truncate text-[11px] font-mono font-bold transition-all ${
+        className={`sticky left-0 z-20 h-full border-r border-zinc-800/60 flex items-center px-3 cursor-pointer select-none truncate text-[11px] font-mono font-bold transition-all ${
           isBoneSelected 
-            ? 'bg-purple-900/10 text-purple-300 shadow-[inset_3px_0_0_#a855f7]' 
-            : 'bg-[#181824] text-neutral-300 hover:text-white'
+            ? 'bg-blue-950/50 text-blue-300 shadow-[inset_3px_0_0_#3b82f6]' 
+            : 'bg-zinc-900 text-zinc-300 hover:text-white'
         }`}
       >
         <span className="truncate">{getCleanTrackName(boneName)}</span>
@@ -134,7 +137,7 @@ const BoneHeaderRow = React.memo(function BoneHeaderRow({
         onContextMenu={handleTrackContextMenu}
         style={{
           width: `${totalTrackWidth}px`,
-          backgroundImage: `repeating-linear-gradient(to right, transparent, transparent ${frameWidth - 1}px, rgba(255, 255, 255, 0.03) ${frameWidth - 1}px, rgba(255, 255, 255, 0.03) ${frameWidth}px)`,
+          backgroundImage: `repeating-linear-gradient(to right, transparent, transparent ${frameWidth - 1}px, rgba(255, 255, 255, 0.04) ${frameWidth - 1}px, rgba(255, 255, 255, 0.04) ${frameWidth}px)`,
           flexShrink: 0,
         }}
         className="h-full cursor-pointer relative"
@@ -175,6 +178,7 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
     const rect = e.currentTarget.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickedFrame = Math.max(0, Math.min(maxFrames, Math.floor(clickX / frameWidth)));
+    setSelectedBoneId(boneName);
     setCurrentFrame(clickedFrame);
   };
 
@@ -186,17 +190,17 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
   };
 
   return (
-    <div className="flex h-7 border-b border-border/20 hover:bg-neutral-800/20">
+    <div data-animation-channel={track.property} className="flex h-7 border-b border-zinc-800/30 hover:bg-zinc-900/30">
       <div
         style={{ width: `${outlinerWidth}px` }}
         onClick={() => setSelectedBoneId(boneName)}
-        className={`sticky left-0 z-20 h-full border-r border-border/20 flex items-center pl-6 pr-2 cursor-pointer select-none truncate text-[10px] font-mono transition-all ${
+        className={`sticky left-0 z-20 h-full border-r border-zinc-800/40 flex items-center pl-6 pr-2 cursor-pointer select-none truncate text-[10px] font-mono transition-all ${
           isBoneSelected 
-            ? 'bg-purple-900/5 text-purple-400 shadow-[inset_3px_0_0_#c084fc]' 
-            : 'bg-bg-panel text-neutral-400 hover:text-neutral-200'
+            ? 'bg-blue-950/20 text-blue-300 shadow-[inset_3px_0_0_#60a5fa]' 
+            : 'bg-zinc-950/90 text-zinc-400 hover:text-zinc-200'
         }`}
       >
-        <span className="truncate opacity-80">{track.property}</span>
+        <span className="truncate opacity-90">{track.property}</span>
       </div>
 
       <div
@@ -222,10 +226,11 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
             className="flex items-center justify-center pointer-events-none"
           >
             <div
-              className="w-2.5 h-2.5 bg-fuchsia-500 rotate-45 border border-fuchsia-300 rounded-[1px] shadow-[0_0_5px_rgba(217,70,239,0.8)] transition-transform hover:scale-125 pointer-events-auto cursor-pointer"
+              className="w-2.5 h-2.5 bg-blue-500 rotate-45 border border-blue-300 rounded-[1px] shadow-[0_0_6px_rgba(59,130,246,0.8)] transition-transform hover:scale-125 pointer-events-auto cursor-pointer"
               title={`Frame ${f} Keyframe`}
               onClick={(e) => {
                 e.stopPropagation();
+                setSelectedBoneId(boneName);
                 setCurrentFrame(f);
               }}
               onContextMenu={(e) => {
@@ -240,15 +245,6 @@ const TimelineTrackRow = React.memo(function TimelineTrackRow({
   );
 });
 
-interface ClipboardKeyframe {
-  type: 'single' | 'bone_all';
-  property?: 'position' | 'rotation' | 'scale' | 'morph' | 'expression';
-  value?: any;
-  values?: Record<string, any>;
-}
-
-// window.__keyframeClipboard is used to store copied keyframes persistently across HMR reloads.
-
 export default function TimelinePanel() {
   const currentFrame = useStore((s) => s.currentFrame);
   const maxFrames = useStore((s) => s.maxFrames);
@@ -261,8 +257,6 @@ export default function TimelinePanel() {
   const selectedBoneId = useStore((s) => s.selectedBoneId);
   const setSelectedBoneId = useStore((s) => s.setSelectedBoneId);
   const workspaceMode = useStore((s) => s.workspaceMode);
-  const bakeAnimationToStore = useStore((s) => s.bakeAnimationToStore);
-  const setTimelineHeight = useStore((s) => s.setTimelineHeight);
   const objects = useStore((s) => s.objects);
   const facialFocusMode = useStore((s) => s.facialFocusMode);
   const updateKeyframe = useStore((s) => s.updateKeyframe);
@@ -319,8 +313,6 @@ export default function TimelinePanel() {
     window.addEventListener('click', handleClose);
     return () => window.removeEventListener('click', handleClose);
   }, []);
-
-  const [prevHeight, setPrevHeight] = React.useState(240);
 
   const playheadRef = React.useRef<HTMLDivElement>(null);
   const frameInputRef = React.useRef<HTMLInputElement>(null);
@@ -424,26 +416,9 @@ export default function TimelinePanel() {
   const [selectedOverwriteName, setSelectedOverwriteName] = React.useState('');
   const [saveMode, setSaveMode] = React.useState<'overwrite' | 'new'>('overwrite');
 
-  const animationTargetId = useStore((s) => s.animationTargetId);
-  const selectedIds = useStore((s) => s.selectedIds);
   const modelAnimations = useStore((s) => s.modelAnimations);
 
-  const targetObj = React.useMemo(() => {
-    if (animationTargetId) {
-      const found = objects.find((o) => o.id === animationTargetId);
-      if (found) return found;
-    }
-    if (selectedIds.length === 1) {
-      const found = objects.find((o) => o.id === selectedIds[0]);
-      if (found) return found;
-    }
-    return objects.find(
-      (o) =>
-        ['mesh', 'gltf', 'obj', 'fbx', 'csg', 'group'].includes(o.type) &&
-        !o.id.startsWith('obj_sun') &&
-        !o.id.startsWith('obj_moon')
-    );
-  }, [objects, animationTargetId, selectedIds]);
+  const targetObj = useStore(animationTarget);
 
   const availableClips = React.useMemo(() => {
     if (!targetObj) return [];
@@ -479,43 +454,16 @@ export default function TimelinePanel() {
   }, [saveMode, selectedOverwriteName, saveName]);
 
   React.useEffect(() => {
-    if (workspaceMode !== 'animation') return;
+    if (workspaceMode !== 'animation' || !targetObj) return;
 
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const activeEl = document.activeElement as HTMLElement | null;
-
-      const isInput = (el: HTMLElement | null) => {
-        if (!el) return false;
-        const tag = el.tagName?.toUpperCase();
-        return (
-          tag === 'INPUT' ||
-          tag === 'TEXTAREA' ||
-          tag === 'SELECT' ||
-          el.isContentEditable ||
-          el.getAttribute('contenteditable') === 'true' ||
-          Boolean(el.closest?.('.monaco-editor, [contenteditable="true"], input, textarea, select'))
-        );
-      };
-
-      if (isInput(target) || isInput(activeEl)) {
-        return;
-      }
-
-      if (e.key === 'i' || e.key === 'I') {
-        e.preventDefault();
-        handleAddKeyframe();
-      } else if (e.key === 'Delete') {
-        e.preventDefault();
-        handleDeleteKeyframe();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [workspaceMode, handleAddKeyframe, handleDeleteKeyframe]);
+    if (showSaveModal) return registerShortcutContext('modal', e => {
+      if (e.key === 'Escape') setShowSaveModal(false);
+    });
+    return registerShortcutContext('timeline', e => {
+      if (e.key === 'Delete') handleDeleteKeyframe();
+      else handleAddKeyframe();
+    });
+  }, [workspaceMode, targetObj, showSaveModal, handleAddKeyframe, handleDeleteKeyframe]);
 
   const [filterSelectedOnly, setFilterSelectedOnly] = React.useState(false);
 
@@ -599,7 +547,7 @@ export default function TimelinePanel() {
   }, [tracks]);
 
 
-  if (tracks.length === 0) {
+  if (!targetObj || tracks.length === 0) {
     return (
       <div className="relative h-full flex flex-col min-h-0 bg-bg-surface select-none">
         <div
@@ -613,9 +561,9 @@ export default function TimelinePanel() {
             <div className="w-12 h-12 rounded-full bg-purple-500/10 flex items-center justify-center text-purple-400 animate-pulse border border-purple-500/20 shadow-[0_0_15px_rgba(168,85,247,0.1)]">
               <Key size={20} />
             </div>
-            <span className="text-white text-xs font-bold tracking-wide uppercase">No Active Animation Tracks</span>
+            <span className="text-white text-xs font-bold tracking-wide uppercase">{targetObj ? 'No active tracks' : 'No animation target'}</span>
             <p className="text-[10px] text-text-secondary leading-normal px-6">
-              Select an animation from the "Available Animations" list at the top of the Left Panel (or expand the Animations folder in the level Explorer) to bake its keyframes and begin editing.
+              {targetObj ? 'Select a clip in Animate or create bones in Rig to begin editing.' : 'Choose a model in the Animation target menu.'}
             </p>
           </div>
         </div>
@@ -628,41 +576,41 @@ export default function TimelinePanel() {
       <div
         onMouseDown={handleMouseDown}
         onDoubleClick={handleDoubleClick}
-        className="absolute top-0 left-0 right-0 h-3 cursor-row-resize bg-white/0 hover:bg-purple-500/10 hover:border-t hover:border-purple-500/40 transition-all z-[60]"
+        className="absolute top-0 left-0 right-0 h-2.5 cursor-row-resize bg-transparent hover:bg-blue-500/15 hover:border-t hover:border-blue-500/40 transition-all z-[60]"
         title="Drag to resize timeline, double-click to toggle minimized state"
       />
-      <div className="h-full bg-bg-surface flex flex-col select-none overflow-hidden" style={{ minHeight: '120px' }}>
+      <div className="h-full bg-[#0d0f12] flex flex-col select-none overflow-hidden" style={{ minHeight: '120px' }}>
       {/* Timeline Toolbar */}
-      <div className="bg-bg-panel border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
+      <div className="bg-zinc-950/95 border-b border-zinc-800/80 px-4 py-2 flex items-center justify-between shrink-0 backdrop-blur-md">
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tracking-wider text-neutral-400 uppercase">Animation Timeline</span>
-          <div className="h-4 w-px bg-border" />
+          <span className="text-[10px] font-mono font-bold tracking-wider text-zinc-300 uppercase">Animation Timeline</span>
+          <div className="h-4 w-px bg-zinc-800" />
           {/* Selected Bone Filter */}
           <button
             onClick={() => setFilterSelectedOnly(!filterSelectedOnly)}
             disabled={!selectedBoneId}
-            className={`flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-medium border cursor-pointer transition-colors ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-medium border cursor-pointer transition-colors ${
               !selectedBoneId
-                ? 'opacity-40 border-transparent text-text-secondary cursor-not-allowed'
+                ? 'opacity-40 border-transparent text-zinc-600 cursor-not-allowed'
                 : filterSelectedOnly
-                ? 'bg-purple-500/20 border-purple-500/30 text-purple-300 shadow-[0_0_6px_rgba(168,85,247,0.2)]'
-                : 'bg-neutral-800/50 border-neutral-700 text-text-secondary hover:text-text-primary'
+                ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 shadow-[0_0_8px_rgba(59,130,246,0.25)]'
+                : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800'
             }`}
             title={selectedBoneId ? 'Filter tracks to only show the selected bone' : 'Select a bone to filter'}
           >
             <Filter size={10} />
             <span>Selected Bone Only</span>
             {selectedBoneId && filterSelectedOnly && (
-              <span className="w-1 h-1 rounded-full bg-purple-400" />
+              <span className="w-1.5 h-1.5 rounded-full bg-blue-400 shadow-[0_0_6px_rgba(96,165,250,0.8)]" />
             )}
           </button>
         </div>
 
         {/* Transport Controls */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <button
             onClick={() => stepFrame(-currentFrame)}
-            className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-deep rounded transition-colors cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-md transition-colors cursor-pointer border border-transparent hover:border-zinc-700/60"
             title="Rewind to Start"
           >
             <SkipBack size={13} />
@@ -670,7 +618,7 @@ export default function TimelinePanel() {
 
           <button
             onClick={() => stepFrame(-1)}
-            className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-deep rounded transition-colors cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-md transition-colors cursor-pointer border border-transparent hover:border-zinc-700/60"
             title="Step Back 1 Frame"
           >
             <ChevronLeft size={14} />
@@ -680,17 +628,17 @@ export default function TimelinePanel() {
             onClick={handlePlayPause}
             className={`flex items-center justify-center p-2 rounded-full cursor-pointer transition-all ${
               isPlayingAnimation
-                ? 'bg-fuchsia-500/20 text-fuchsia-400 shadow-[0_0_8px_rgba(217,70,239,0.2)]'
-                : 'bg-neutral-800 text-sky-400 hover:bg-neutral-700'
+                ? 'bg-blue-600/20 border border-blue-500/50 text-blue-400 shadow-[0_0_12px_rgba(59,130,246,0.35)]'
+                : 'bg-blue-600 text-white hover:bg-blue-500 shadow-[0_0_10px_rgba(59,130,246,0.3)]'
             }`}
             title={isPlayingAnimation ? 'Pause' : 'Play'}
           >
-            {isPlayingAnimation ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
+            {isPlayingAnimation ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}
           </button>
 
           <button
             onClick={handleStop}
-            className="p-1.5 text-text-secondary hover:text-red-400 hover:bg-bg-deep rounded transition-colors cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-red-400 hover:bg-red-950/30 rounded-md transition-colors cursor-pointer border border-transparent hover:border-red-900/40"
             title="Stop & Reset"
           >
             <Square size={13} fill="currentColor" />
@@ -698,7 +646,7 @@ export default function TimelinePanel() {
 
           <button
             onClick={() => stepFrame(1)}
-            className="p-1.5 text-text-secondary hover:text-text-primary hover:bg-bg-deep rounded transition-colors cursor-pointer"
+            className="p-1.5 text-zinc-400 hover:text-white hover:bg-zinc-800/80 rounded-md transition-colors cursor-pointer border border-transparent hover:border-zinc-700/60"
             title="Step Forward 1 Frame"
           >
             <ChevronRight size={14} />
@@ -706,10 +654,10 @@ export default function TimelinePanel() {
 
           <button
             onClick={cycleLoopMode}
-            className={`p-1.5 rounded transition-all cursor-pointer hover:bg-bg-deep flex items-center justify-center ${
+            className={`p-1.5 rounded-md transition-all cursor-pointer flex items-center justify-center border ${
               loopMode === 'repeat'
-                ? 'text-fuchsia-400 bg-fuchsia-500/10'
-                : 'text-neutral-500 hover:text-text-primary'
+                ? 'text-blue-400 bg-blue-500/15 border-blue-500/30 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
+                : 'text-zinc-500 hover:text-zinc-200 border-transparent hover:bg-zinc-800/80'
             }`}
             title={`Loop Mode: ${loopMode.toUpperCase()} (Click to toggle)`}
           >
@@ -719,33 +667,33 @@ export default function TimelinePanel() {
 
         {/* Frame Counter / Manual Input */}
         <div className="flex items-center gap-2">
-          <span className="text-[10px] text-text-secondary">Frame:</span>
-          <div className="flex items-center bg-bg-deep border border-border rounded px-1.5 py-0.5">
+          <span className="text-[10px] text-zinc-400 font-mono">Frame:</span>
+          <div className="flex items-center bg-zinc-900 border border-zinc-800 rounded-md px-2 py-0.5 shadow-inner">
             <input
               ref={frameInputRef}
               type="number"
               value={roundedFrame}
               onChange={handleFrameChange}
-              className="bg-transparent border-none text-white text-[11px] font-mono w-10 text-center outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+              className="bg-transparent border-none text-zinc-100 text-[11px] font-mono w-10 text-center outline-none focus:ring-0 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
               min={0}
               max={maxFrames}
             />
-            <span className="text-[10px] text-text-secondary font-mono px-1">/</span>
-            <span className="text-[10px] text-text-secondary font-mono">{maxFrames}</span>
+            <span className="text-[10px] text-zinc-500 font-mono px-1">/</span>
+            <span className="text-[10px] text-zinc-500 font-mono">{maxFrames}</span>
           </div>
         </div>
       </div>
 
       {/* Keyframe Operations Toolbar */}
-      <div className="bg-[#181824] border-b border-border/85 px-4 py-1.5 flex items-center justify-between shrink-0 select-none">
+      <div className="bg-zinc-900/85 border-b border-zinc-800/80 px-4 py-1.5 flex items-center justify-between shrink-0 select-none backdrop-blur-sm">
         <div className="flex items-center gap-2">
           <button
             onClick={handleAddKeyframe}
             disabled={!selectedBoneId}
-            className={`flex items-center gap-1 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
               selectedBoneId
-                ? 'bg-purple-600/10 border-purple-500/20 text-purple-300 hover:bg-purple-600/20 hover:border-purple-500/30'
-                : 'opacity-45 border-transparent text-neutral-500 cursor-not-allowed bg-neutral-800/10'
+                ? 'bg-blue-600/20 border-blue-500/40 text-blue-300 hover:bg-blue-600/30 hover:border-blue-500/60 shadow-[0_0_8px_rgba(59,130,246,0.2)]'
+                : 'opacity-40 border-transparent text-zinc-600 cursor-not-allowed bg-zinc-900/50'
             }`}
             title={selectedBoneId ? `Add keyframes for ${selectedBoneId} at frame ${roundedFrame}` : 'Select a bone to add keyframe'}
           >
@@ -755,7 +703,7 @@ export default function TimelinePanel() {
           
           <button
             onClick={handleDeleteKeyframe}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-red-500/20 text-red-400 bg-red-500/10 hover:bg-red-500/20 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-red-500/30 text-red-400 bg-red-950/30 hover:bg-red-900/40 transition-colors cursor-pointer"
             title={selectedBoneId ? `Delete keyframes for ${selectedBoneId} at frame ${roundedFrame}` : `Delete all keyframes at frame ${roundedFrame}`}
           >
             <Trash2 size={11} />
@@ -767,8 +715,8 @@ export default function TimelinePanel() {
             disabled={!selectedBoneId}
             className={`flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer ${
               selectedBoneId
-                ? 'border-yellow-500/20 text-yellow-400 bg-yellow-500/10 hover:bg-yellow-500/20'
-                : 'opacity-45 border-transparent text-neutral-500 cursor-not-allowed bg-neutral-800/10'
+                ? 'border-amber-500/30 text-amber-400 bg-amber-950/30 hover:bg-amber-900/40'
+                : 'opacity-40 border-transparent text-zinc-600 cursor-not-allowed bg-zinc-900/50'
             }`}
             title={selectedBoneId ? `Reset keyframes for ${selectedBoneId} to default at frame ${roundedFrame}` : 'Select a bone to reset'}
           >
@@ -778,18 +726,18 @@ export default function TimelinePanel() {
 
           <button
             onClick={handleResetFrame}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-orange-500/20 text-orange-400 bg-orange-500/10 hover:bg-orange-500/20 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-orange-500/30 text-orange-400 bg-orange-950/30 hover:bg-orange-900/40 transition-colors cursor-pointer"
             title={`Reset all bones' keyframes to default T-pose transforms at frame ${roundedFrame}`}
           >
             <RotateCcw size={11} />
             <span>Reset Frame</span>
           </button>
 
-          <div className="h-4 w-px bg-border/60 mx-1" />
+          <div className="h-4 w-px bg-zinc-800 mx-1" />
 
           <button
             onClick={handleSaveAnimationClick}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-emerald-500/20 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 py-1 rounded text-[10px] font-bold uppercase tracking-wider border border-emerald-500/30 text-emerald-400 bg-emerald-950/30 hover:bg-emerald-900/40 transition-colors cursor-pointer"
             title="Save and bake animation edits to character state"
           >
             <Save size={11} />
@@ -798,7 +746,7 @@ export default function TimelinePanel() {
         </div>
         <div className="flex items-center gap-4">
           {selectedBoneId ? (
-            <span className="text-[9px] font-mono text-purple-400 font-bold uppercase bg-purple-500/5 px-2 py-0.5 rounded border border-purple-500/10">
+            <span className="text-[9px] font-mono text-blue-400 font-bold uppercase bg-blue-500/10 px-2.5 py-0.5 rounded border border-blue-500/25 shadow-xs">
               {(() => {
                 const matchedObj = objects.find(o => o.id === selectedBoneId);
                 if (matchedObj) return `Editing Object: ${matchedObj.name}`;
@@ -809,7 +757,7 @@ export default function TimelinePanel() {
               })()}
             </span>
           ) : (
-            <span className="text-[9px] font-mono text-neutral-500 uppercase bg-neutral-800/20 px-2 py-0.5 rounded border border-neutral-700/10">
+            <span className="text-[9px] font-mono text-zinc-500 uppercase bg-zinc-900/80 px-2.5 py-0.5 rounded border border-zinc-800">
               No Bone Selected (Global Delete mode)
             </span>
           )}
@@ -819,17 +767,17 @@ export default function TimelinePanel() {
       {/* Grid Container */}
       <div 
         ref={scrollContainerRef}
-        className="flex-1 overflow-auto bg-bg-deep border-t border-border relative flex flex-col min-h-0"
+        className="flex-1 overflow-auto bg-[#090a0d] border-t border-zinc-800/80 relative flex flex-col min-h-0"
       >
         <div className="flex flex-col min-w-max relative flex-1">
           {/* Ruler Row */}
-          <div className="flex h-8 bg-neutral-900/60 sticky top-0 z-30 border-b border-border/80 min-w-max">
+          <div className="flex h-8 bg-zinc-950/90 sticky top-0 z-30 border-b border-zinc-800/80 min-w-max backdrop-blur-sm">
             {/* Top Left Corner */}
             <div 
               style={{ width: `${outlinerWidth}px` }} 
-              className="sticky left-0 z-40 bg-bg-panel border-r border-border/80 h-full flex items-center px-3"
+              className="sticky left-0 z-40 bg-zinc-950 border-r border-zinc-800/80 h-full flex items-center px-3"
             >
-              <span className="text-[9px] font-bold text-neutral-500 uppercase tracking-wider">Track Name</span>
+              <span className="text-[9px] font-mono font-bold text-zinc-400 uppercase tracking-wider">Track Name</span>
             </div>
             {/* Horizontal Timeline Ruler */}
             <div className="flex h-full relative">
@@ -841,10 +789,10 @@ export default function TimelinePanel() {
                     key={f}
                     onClick={() => setCurrentFrame(f)}
                     style={{ width: `${frameWidth}px` }}
-                    className="h-full border-r border-neutral-800/30 flex flex-col justify-end items-center cursor-pointer hover:bg-neutral-800/20 shrink-0 select-none pb-1 relative"
+                    className="h-full border-r border-zinc-800/40 flex flex-col justify-end items-center cursor-pointer hover:bg-zinc-800/20 shrink-0 select-none pb-1 relative"
                   >
                     {isMajor && (
-                      <span className="text-[8px] font-mono text-neutral-500 absolute top-1">{f}</span>
+                      <span className="text-[8px] font-mono text-zinc-400 absolute top-1">{f}</span>
                     )}
                     {keyframesSet.has(f) && (
                       <div 
@@ -852,7 +800,7 @@ export default function TimelinePanel() {
                         title={`Frame ${f} Keyframe`}
                       />
                     )}
-                    <div className={`w-px bg-neutral-700/60 ${isMajor ? 'h-2 bg-neutral-500' : 'h-1'}`} />
+                    <div className={`w-px bg-zinc-700/60 ${isMajor ? 'h-2 bg-zinc-400' : 'h-1'}`} />
                   </div>
                 );
               })}
@@ -865,17 +813,18 @@ export default function TimelinePanel() {
             {/* Playhead line (vertical bar running down the entire height of rows) */}
             <div
               ref={playheadRef}
+              data-testid="animation-playhead"
               style={{
                 left: `${outlinerWidth + roundedFrame * frameWidth + frameWidth / 2}px`,
               }}
-              className="absolute top-0 bottom-0 w-px bg-fuchsia-500 pointer-events-none z-10 shadow-[0_0_8px_#d946ef]"
+              className="absolute top-0 bottom-0 w-px bg-blue-500 pointer-events-none z-10 shadow-[0_0_10px_#3b82f6]"
             />
 
             {Object.entries(tracksByBone).map(([boneName, boneTracks]) => {
               const isBoneSelected = selectedBoneId === boneName;
 
               return (
-                <div key={boneName} className="flex flex-col">
+                <div key={boneName} data-animation-track-group={boneName} className="flex flex-col">
                   <BoneHeaderRow
                     boneName={boneName}
                     isBoneSelected={isBoneSelected}
@@ -910,17 +859,17 @@ export default function TimelinePanel() {
       </div>
 
       {showSaveModal && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-          <div className="bg-[#121214] border border-[#2b2d31] rounded-lg shadow-2xl w-[400px] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl w-[400px] flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-4 py-3 bg-[#18191c] border-b border-[#2b2d31]">
-              <span className="text-[12px] font-bold text-text-primary uppercase tracking-wider flex items-center gap-1.5">
+            <div className="flex items-center justify-between px-4 py-3 bg-zinc-900/90 border-b border-zinc-800">
+              <span className="text-[11px] font-mono font-bold text-zinc-200 uppercase tracking-wider flex items-center gap-2">
                 <Save size={13} className="text-emerald-400" />
                 Save Animation
               </span>
               <button 
                 onClick={() => setShowSaveModal(false)}
-                className="text-text-secondary hover:text-text-primary transition-colors cursor-pointer text-base font-semibold border-none bg-transparent outline-none"
+                className="text-zinc-400 hover:text-white transition-colors cursor-pointer text-base font-semibold border-none bg-transparent outline-none"
               >
                 &times;
               </button>
@@ -928,15 +877,15 @@ export default function TimelinePanel() {
 
             {/* Modal Body */}
             <div className="p-4 flex flex-col gap-4 text-left">
-              <div className="flex bg-[#1a1b1e] p-0.5 rounded border border-[#2b2d31] text-[10px] font-semibold">
+              <div className="flex bg-zinc-900 p-0.5 rounded-lg border border-zinc-800 text-[10px] font-mono font-semibold">
                 <button
                   type="button"
                   onClick={() => setSaveMode('overwrite')}
                   disabled={availableClips.length === 0}
-                  className={`flex-1 py-1 rounded text-center transition-all cursor-pointer ${
+                  className={`flex-1 py-1 rounded-md text-center transition-all cursor-pointer ${
                     saveMode === 'overwrite'
-                      ? 'bg-neutral-800 text-text-primary shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary disabled:opacity-50 disabled:cursor-not-allowed'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-zinc-400 hover:text-zinc-200 disabled:opacity-50 disabled:cursor-not-allowed'
                   }`}
                 >
                   Overwrite Existing
@@ -944,10 +893,10 @@ export default function TimelinePanel() {
                 <button
                   type="button"
                   onClick={() => setSaveMode('new')}
-                  className={`flex-1 py-1 rounded text-center transition-all cursor-pointer ${
+                  className={`flex-1 py-1 rounded-md text-center transition-all cursor-pointer ${
                     saveMode === 'new'
-                      ? 'bg-neutral-800 text-text-primary shadow-sm'
-                      : 'text-text-secondary hover:text-text-primary'
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'text-zinc-400 hover:text-zinc-200'
                   }`}
                 >
                   Save As New Clip
@@ -956,11 +905,11 @@ export default function TimelinePanel() {
 
               {saveMode === 'overwrite' ? (
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] text-text-secondary font-medium">Select animation clip to overwrite:</label>
+                  <label className="text-[10px] text-zinc-400 font-medium">Select animation clip to overwrite:</label>
                   <select
                     value={selectedOverwriteName}
                     onChange={(e) => setSelectedOverwriteName(e.target.value)}
-                    className="w-full bg-[#1a1b1e] border border-[#2b2d31] text-text-primary px-3 py-1.5 rounded text-[11px] focus:border-emerald-500 focus:outline-none transition-all cursor-pointer"
+                    className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 px-3 py-1.5 rounded-lg text-[11px] font-mono focus:border-blue-500 focus:outline-none transition-all cursor-pointer"
                   >
                     <option value="" disabled>-- Select Clip --</option>
                     {availableClips.map((clipName) => (
@@ -972,31 +921,31 @@ export default function TimelinePanel() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-[10px] text-text-secondary font-medium">New Animation Clip Name:</label>
+                  <label className="text-[10px] text-zinc-400 font-medium">New Animation Clip Name:</label>
                   <input
                     type="text"
                     placeholder="e.g. walk, run, strike"
                     value={saveName}
                     onChange={(e) => setSaveName(e.target.value)}
-                    className="w-full bg-[#1a1b1e] border border-[#2b2d31] text-text-primary px-3 py-1.5 rounded text-[11px] focus:border-emerald-500 focus:outline-none transition-all placeholder:text-text-secondary/35"
+                    className="w-full bg-zinc-900 border border-zinc-800 text-zinc-100 px-3 py-1.5 rounded-lg text-[11px] font-mono focus:border-blue-500 focus:outline-none transition-all placeholder:text-zinc-600"
                   />
                 </div>
               )}
             </div>
 
             {/* Modal Footer */}
-            <div className="flex items-center justify-end gap-2 px-4 py-3 bg-[#18191c] border-t border-[#2b2d31]">
+            <div className="flex items-center justify-end gap-2 px-4 py-3 bg-zinc-900/90 border-t border-zinc-800">
               <button
                 type="button"
                 onClick={() => setShowSaveModal(false)}
-                className="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider border border-[#2b2d31] text-text-secondary hover:text-text-primary hover:bg-[#1a1b1e] transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmSave}
-                className="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-lg text-[10px] font-mono font-bold uppercase tracking-wider bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg transition-colors cursor-pointer"
               >
                 Confirm Save
               </button>
@@ -1016,7 +965,7 @@ export default function TimelinePanel() {
               left: `${contextMenu.x}px`,
               zIndex: 1000,
             }}
-            className="bg-[#181824]/95 border border-[#2b2d31] shadow-[0_4px_16px_rgba(0,0,0,0.6)] rounded-md py-1.5 min-w-[190px] text-[11px] text-[#e2e8f0] backdrop-blur-md"
+            className="bg-zinc-950/95 border border-zinc-800 shadow-[0_8px_30px_rgba(0,0,0,0.7)] rounded-xl py-1.5 min-w-[200px] text-[11px] text-zinc-200 backdrop-blur-md"
             onClick={(e) => e.stopPropagation()}
           >
             {contextMenu.property && (() => {
@@ -1026,7 +975,7 @@ export default function TimelinePanel() {
 
               return (
                 <>
-                  <div className="px-3 py-1 text-[9px] font-bold text-neutral-500 uppercase tracking-wider border-b border-[#2b2d31]/50 mb-1">
+                  <div className="px-3 py-1 text-[9px] font-mono font-bold text-zinc-400 uppercase tracking-wider border-b border-zinc-800 mb-1">
                     Property: {prop} (F{contextMenu.frame})
                   </div>
                   <button
@@ -1043,11 +992,10 @@ export default function TimelinePanel() {
                         property: prop,
                         value: JSON.parse(JSON.stringify(val)),
                       });
-                      console.log("[Keyframe Clipboard] Copied:", prop, "value:", val);
                       toast.success(`Copied ${prop} keyframe`);
                       setContextMenu(null);
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Copy Keyframe</span>
                   </button>
@@ -1056,13 +1004,12 @@ export default function TimelinePanel() {
                     disabled={!clipboard || clipboard.type !== 'single' || clipboard.property !== prop}
                     onClick={() => {
                       if (clipboard && clipboard.type === 'single') {
-                        console.log("[Keyframe Clipboard] Pasting to frame:", contextMenu.frame, "value:", clipboard.value);
                         updateKeyframe(contextMenu.boneName, prop, contextMenu.frame, clipboard.value);
                         toast.success(`Pasted ${prop} keyframe to frame ${contextMenu.frame}`);
                         setContextMenu(null);
                       }
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Paste Keyframe</span>
                   </button>
@@ -1072,7 +1019,6 @@ export default function TimelinePanel() {
                     onClick={() => {
                       if (clipboard && clipboard.type === 'single') {
                         const frameNumbers = getCachedKeyframeFrames(track?.keyframes);
-                        console.log("[Keyframe Clipboard] Pasting to all frames:", frameNumbers, "value:", clipboard.value);
                         frameNumbers.forEach((f) => {
                           updateKeyframe(contextMenu.boneName, prop, f, clipboard.value);
                         });
@@ -1080,7 +1026,7 @@ export default function TimelinePanel() {
                         setContextMenu(null);
                       }
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Paste Keyframe to All Frames</span>
                   </button>
@@ -1092,16 +1038,16 @@ export default function TimelinePanel() {
                       toast.success(`Deleted ${prop} keyframe`);
                       setContextMenu(null);
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-rose-400 hover:text-rose-350 disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-red-950/40 text-red-400 hover:text-red-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Delete Keyframe</span>
                   </button>
-                  <div className="h-px bg-[#2b2d31]/40 my-1" />
+                  <div className="h-px bg-zinc-800 my-1" />
                 </>
               );
             })()}
 
-            <div className="px-3 py-1 text-[9px] font-bold text-neutral-500 uppercase tracking-wider border-b border-[#2b2d31]/50 mb-1">
+            <div className="px-3 py-1 text-[9px] font-mono font-bold text-zinc-400 uppercase tracking-wider border-b border-zinc-800 mb-1">
               Bone: {getCleanTrackName(contextMenu.boneName)}
             </div>
             {(() => {
@@ -1131,11 +1077,10 @@ export default function TimelinePanel() {
                         type: 'bone_all',
                         values,
                       });
-                      console.log("[Keyframe Clipboard] Copied All Bone Transform:", values);
                       toast.success(`Copied all keyframes at frame ${contextMenu.frame}`);
                       setContextMenu(null);
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Copy All Transform Keyframes</span>
                   </button>
@@ -1144,7 +1089,6 @@ export default function TimelinePanel() {
                     disabled={!clipboard || clipboard.type !== 'bone_all'}
                     onClick={() => {
                       if (clipboard && clipboard.type === 'bone_all') {
-                        console.log("[Keyframe Clipboard] Pasting transform to frame:", contextMenu.frame, "values:", clipboard.values);
                         Object.keys(clipboard.values!).forEach((p) => {
                           updateKeyframe(contextMenu.boneName, p as any, contextMenu.frame, clipboard.values![p]);
                         });
@@ -1152,7 +1096,7 @@ export default function TimelinePanel() {
                         setContextMenu(null);
                       }
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Paste Transform Keyframes</span>
                   </button>
@@ -1165,7 +1109,6 @@ export default function TimelinePanel() {
                           const frameNumbers = Array.isArray(t.keyframes)
                             ? t.keyframes.map((k: any) => k && typeof k === 'object' && 'frame' in k ? k.frame : null).filter((f: any) => f !== null) as number[]
                             : Object.keys(t.keyframes || {}).map(Number);
-                          console.log("[Keyframe Clipboard] Pasting transform to all frames of property:", t.property, "frames:", frameNumbers, "value:", clipboard.values![t.property]);
                           frameNumbers.forEach((f) => {
                             if (clipboard.values![t.property] !== undefined) {
                               updateKeyframe(contextMenu.boneName, t.property, f, clipboard.values![t.property]);
@@ -1176,7 +1119,7 @@ export default function TimelinePanel() {
                         setContextMenu(null);
                       }
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-neutral-200 hover:text-white disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-zinc-850 hover:text-blue-400 text-zinc-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Paste Transform to All Frames</span>
                   </button>
@@ -1192,7 +1135,7 @@ export default function TimelinePanel() {
                       toast.success(`Deleted all keyframes at frame ${contextMenu.frame}`);
                       setContextMenu(null);
                     }}
-                    className="w-full px-3 py-1.5 text-left hover:bg-neutral-800 text-rose-400 hover:text-rose-350 disabled:opacity-40 transition-colors flex items-center justify-between cursor-pointer"
+                    className="w-full px-3 py-1.5 text-left hover:bg-red-950/40 text-red-400 hover:text-red-300 disabled:opacity-35 transition-colors flex items-center justify-between cursor-pointer"
                   >
                     <span>Delete Transform Keyframes</span>
                   </button>

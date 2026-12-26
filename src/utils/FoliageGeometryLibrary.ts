@@ -295,7 +295,6 @@ function createRockParts(): ProceduralFoliagePart[] {
  */
 function createBushParts(): ProceduralFoliagePart[] {
   const parts: ProceduralFoliagePart[] = [];
-  const clusterCount = 4;
   const positions = [
     [0, 0.45, 0, 0.55],
     [0.3, 0.35, 0.2, 0.4],
@@ -303,7 +302,7 @@ function createBushParts(): ProceduralFoliagePart[] {
     [0.1, 0.55, -0.2, 0.38],
   ];
 
-  positions.forEach(([x, y, z, r], idx) => {
+  positions.forEach(([x, y, z, r]) => {
     const geom = new THREE.IcosahedronGeometry(r, 1);
     const mat = new THREE.MeshStandardMaterial({
       color: '#15803d',

@@ -1,0 +1,124 @@
+import {chromium} from 'playwright';
+import assert from 'node:assert/strict';
+
+const browser=await chromium.launch({channel:'chrome',headless:true});
+try {
+  const page=await browser.newPage({viewport:{width:1440,height:900}});
+  page.setDefaultTimeout(8000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('http://127.0.0.1:3002/');
+  const ready=()=>page.waitForFunction(()=>window.useStore?.getState().hasHydrated);
+  await ready();
+  const select=name=>page.getByText(name,{exact:true}).first().click();
+  const inspector=page.getByRole('region',{name:/Inspector$/});
+  const button=name=>inspector.getByRole('button',{name,exact:true});
+  const field=name=>inspector.getByLabel(name,{exact:true});
+  const get=()=>page.evaluate(()=>{
+    const s=window.useStore.getState();
+    return s.objects.find(o=>o.id===s.selectedIds[0]);
+  });
+  const check=async(names)=>{
+    const result=await inspector.locator('button[aria-expanded=true]').allTextContents();
+    assert.deepEqual(result,names);
+  };
+  const screenshot=async name=>{
+    await page.waitForTimeout(200);
+    await inspector.screenshot({path:'node_modules/.cache/t4-'+name+'.png'});
+    assert.ok(await inspector.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  };
+  await select('Default Cube');
+  await check(['General','Transform','Appearance']);
+  await screenshot('object');
+  await field('Visible').uncheck();
+  assert.equal((await get()).visible,false);
+  await field('Visible').check();
+  await field('Locked').check();
+  assert.equal((await get()).locked,true);
+  await field('Locked').uncheck();
+  await field('Opacity').fill('0.45');
+  assert.equal((await get()).material.opacity,0.45);
+  await button('Physics').click();
+  await field('Body Type').selectOption('fixed');
+  assert.equal((await get()).physics,'fixed');
+  await button('Collapse All').click();
+  await check([]);
+  await button('Expand All').click();
+  assert.equal(await inspector.locator('button[aria-expanded=false]').count(),0);
+  await select('Smooth Sphere');
+  await check(['General','Transform','Appearance']);
+  const ids=()=>page.evaluate(()=>window.useStore.getState().objects.map(o=>o.id));
+  const original=await ids();
+  for(const service of ['Lighting','Starter Player']){
+    await select(service);
+    await page.keyboard.press('Delete');
+    assert.deepEqual(await ids(),original);
+  }
+  await page.getByText(/Drag a character model/).waitFor();
+  await page.evaluate(()=>{
+    const s=window.useStore.getState();
+    const cube=s.objects.find(o=>o.name==='Default Cube');
+    s.addObject({...cube,id:'runner',name:'Runner',parentId:'starter_player',characterActions:{sprintEnabled:true}});
+  });
+  await select('Starter Player');
+  await check(['Movement','Abilities']);
+  await screenshot('player');
+  assert.equal((await get()).id,'runner');
+  for(const [label,key,value] of [['Walk Speed','walkSpeed',0],['Run Speed','runSpeed',12],['Jump Power','jumpHeight',8]]){
+    await field(label).fill(String(value));
+    assert.equal((await get())[key],value);
+  }
+  await inspector.getByRole('checkbox',{name:/Dash/}).check();
+  assert.equal((await get()).characterActions.dashEnabled,true);
+  await button('Animation Assignments').click();
+  assert.equal(await inspector.getByLabel(/Animation assignment /).count(),10);
+  await button('Camera').click();
+  await field('Camera Mode').selectOption('first_person');
+  await button('Collision').click();
+  await field('Body Type').waitFor();
+  await select('Lighting');
+  await check(['Environment']);
+  await screenshot('lighting');
+  await field('Time of Day').fill('17');
+  await field('Ambient Light').fill('0.5');
+  await button('Sun & Atmospheric Controls').click();
+  await field('Sun Light Intensity').waitFor();
+  await button('Moon & Lunar Controls').click();
+  await field('Moon Light Intensity').waitFor();
+  await button('Lens Flares Manager').click();
+  await field('Lens Flares Enabled').waitFor();
+  await select('World Settings');
+  assert.equal(await field('Time of Day').inputValue(),'17');
+  assert.equal(await field('Ambient Light').inputValue(),'0.5');
+  await inspector.locator('#world-gravity').fill('0');
+  await page.reload(); await ready();
+  await page.getByTestId('recovery-modal-restore-btn').click();
+  await select('Starter Player');
+  assert.equal(await field('Jump Power').inputValue(),'8');
+  assert.equal(await field('Walk Speed').inputValue(),'0');
+  assert.equal((await get()).characterActions.dashEnabled,true);
+  await select('Default Cube');
+  assert.equal(await field('Opacity').inputValue(),'0.45');
+  await select('World Settings');
+  assert.equal(await inspector.locator('#world-gravity').inputValue(),'0');
+  await button('Expand All').click();
+  assert.equal(await inspector.locator('button[aria-expanded=false]').count(),0);
+  await select('Gameplay Settings');
+  await button('Camera & Rules').click();
+  assert.equal(await field('Camera Mode').inputValue(),'first_person');
+  await select('Default Cube');
+  await button('Asset Source').click();
+  await button('Replace Mesh').click();
+  await page.getByPlaceholder('Search 3D models...').fill('test');
+  await page.mouse.click(20,100);
+  await page.getByPlaceholder('Search 3D models...').waitFor({state:'hidden'});
+  assert.equal((await get()).id,'obj_1');
+  await page.evaluate(()=>window.useStore.setState({selectedIds:['obj_1','obj_2']}));
+  await page.getByRole('region',{name:'Multiple Objects Inspector'}).waitFor();
+  await page.evaluate(()=>window.useStore.getState().setActiveTool('foliage'));
+  await page.getByRole('region',{name:'Foliage Painter Panel'}).waitFor();
+  await page.evaluate(()=>window.useStore.setState({activeTool:'select',selectedIds:[]}));
+  await inspector.getByText('No Object Selected',{exact:true}).waitFor();
+  assert.deepEqual(errors,[]);
+  console.log('PASS');
+} finally {await browser.close()}
